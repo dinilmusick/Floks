@@ -110,6 +110,8 @@ export interface WorkspaceStorageService {
   createBackblazeConnection?: (userId: string, input: BackblazeCredentialInput & { bucketName: string }) => Promise<BackblazeAccount>;
   connectGoogleDrive?: (userId: string) => Promise<WorkspaceStorageOption | void>;
   listGoogleDriveFolders?: (connectionId: string, parentFolderId?: string, userId?: string) => Promise<GoogleDriveFolder[]>;
+  createGoogleDriveFolder?: (connectionId: string, name: string, parentFolderId?: string, userId?: string) => Promise<GoogleDriveFolder>;
+  renameGoogleDriveFolder?: (connectionId: string, folderId: string, newName: string, userId?: string) => Promise<GoogleDriveFolder>;
   getGoogleDriveAccountIdentity?: (userId: string, connectionId: string) => Promise<{ accountId: string; email?: string }>;
   selectGoogleDriveRootFolder?: (userId: string, connectionId: string, folderId: string) => Promise<GoogleDriveFolder>;
 }
@@ -352,6 +354,32 @@ export function createKloksWorkspaceStorageService(
           ? (result as any).folders as GoogleDriveFolder[]
           : [];
     },
+    createGoogleDriveFolder: async (connectionId: string, name: string, parentFolderId?: string, userId = '') => {
+      const result = await invoker.invoke('kloks.backend.storage', 'createGoogleDriveFolder', {
+        userId,
+        connectionId,
+        name,
+        parentFolderId,
+      });
+      const folder = (result as any)?.folder || result;
+      if (!folder || typeof folder.id !== 'string' || typeof folder.name !== 'string') {
+        throw new Error('Kloks did not return the created Google Drive folder.');
+      }
+      return folder as GoogleDriveFolder;
+    },
+    renameGoogleDriveFolder: async (connectionId: string, folderId: string, newName: string, userId = '') => {
+      const result = await invoker.invoke('kloks.backend.storage', 'renameGoogleDriveFolder', {
+        userId,
+        connectionId,
+        folderId,
+        name: newName,
+      });
+      const folder = (result as any)?.folder || result;
+      if (!folder || typeof folder.id !== 'string' || typeof folder.name !== 'string') {
+        throw new Error('Kloks did not confirm the Google Drive folder rename.');
+      }
+      return folder as GoogleDriveFolder;
+    },
     getGoogleDriveAccountIdentity: async (userId: string, connectionId: string) => {
       const result = await invoker.invoke('kloks.backend.storage', 'getGoogleDriveAccountIdentity', {
         userId,
@@ -427,6 +455,18 @@ export function WorkspaceCreateDialog({
     if (!browse) return Promise.reject(new Error('Google Drive folder browsing is not configured.'));
     return browse(connectionId, parentFolderId, effectiveUserId);
   }, [effectiveUserId]);
+  const createGoogleDriveFolder = useMemo(() => {
+    const createFn = storageServiceRef.current.createGoogleDriveFolder;
+    if (!createFn) return undefined;
+    return (connectionId: string, folderName: string, parentFolderId?: string) =>
+      createFn(connectionId, folderName, parentFolderId, effectiveUserId);
+  }, [effectiveUserId, storageService.createGoogleDriveFolder]);
+  const renameGoogleDriveFolder = useMemo(() => {
+    const renameFn = storageServiceRef.current.renameGoogleDriveFolder;
+    if (!renameFn) return undefined;
+    return (connectionId: string, folderId: string, newName: string) =>
+      renameFn(connectionId, folderId, newName, effectiveUserId);
+  }, [effectiveUserId, storageService.renameGoogleDriveFolder]);
 
   useEffect(() => {
     if (!open) return;
@@ -1015,6 +1055,8 @@ export function WorkspaceCreateDialog({
                 ? { availabilityReason: googleDriveCapability.availabilityReason }
                 : {})}
               listGoogleDriveFolders={storageService.listGoogleDriveFolders ? browseGoogleDriveFolders : undefined}
+              createGoogleDriveFolder={createGoogleDriveFolder}
+              renameGoogleDriveFolder={renameGoogleDriveFolder}
               selectedFolder={googleDriveFolder}
               onConnected={(connection) => {
                 if (connection.provider !== 'google_drive') {
