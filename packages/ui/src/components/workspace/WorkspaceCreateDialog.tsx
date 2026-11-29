@@ -655,7 +655,14 @@ export function WorkspaceCreateDialog({
     ? unverifiedDriveConnection
     : undefined;
   const hiddenFields = new Set(visibility?.hiddenFields || []);
-  const userName = currentUser?.username || currentUser?.name || currentUser?.email?.split('@')[0] || 'user';
+  const rawUsername = currentUser?.username?.trim() || '';
+  const rawName = currentUser?.name?.trim() || '';
+  const emailHandle = currentUser?.email?.split('@')[0]?.trim() || '';
+  const userName = (rawUsername && !/^luth_/i.test(rawUsername) ? rawUsername : '')
+    || (rawName && !rawName.includes('@') ? rawName : '')
+    || emailHandle
+    || rawUsername
+    || 'user';
   const folderPreview = formatWorkspaceFolderPreview(appName, userName, name || 'workspace');
 
   const handleSelectBackblaze = () => {
