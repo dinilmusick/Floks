@@ -423,17 +423,15 @@ export function GoogleDriveBrowser({
             {rootLabel}
           </button>
           {folderPath.map((entry, index) => (
-            <React.Fragment key={entry.id}>
-              <span className="opacity-50">/</span>
-              <button
-                type="button"
-                onClick={() => void navigateToPathIndex(index)}
-                disabled={loading || mutating || index === folderPath.length - 1}
-                className="max-w-[140px] truncate underline disabled:no-underline disabled:opacity-70"
-              >
-                {entry.name}
-              </button>
-            </React.Fragment>
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => void navigateToPathIndex(index)}
+              disabled={loading || mutating || index === folderPath.length - 1}
+              className="max-w-[160px] truncate underline disabled:no-underline disabled:opacity-70"
+            >
+              {`/ ${entry.name}`}
+            </button>
           ))}
           {onSelectFolder && (
             <button
