@@ -1,6 +1,6 @@
 {
   "name": "@ultrst-armada/floks",
-  "version": "2.0.24",
+  "version": "2.0.25",
   "private": false,
   "publishConfig": {
     "access": "public",
@@ -81,7 +81,7 @@
       "import": "./packages/ui/dist/components/timeline/index.js",
       "default": "./packages/ui/dist/components/timeline/index.js"
     },
-    "./universal": {
+    \"./universal\": {
       "types": "./packages/contracts/dist/index.d.ts",
       "import": "./packages/contracts/dist/index.js",
       "default": "./packages/contracts/dist/index.js"
