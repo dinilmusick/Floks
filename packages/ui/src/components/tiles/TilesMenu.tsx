@@ -114,9 +114,24 @@ export function TilesMenu<T extends FrnlTileRecord>({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((tile) => {
             const selected = selectedId === tile.id;
-            return <button key={tile.id} type="button" onClick={() => frnl.events.select(tile.id)} className={`text-left p-4 border-2 bg-[var(--skipo-surface)] transition-colors ${selected ? 'border-[var(--skipo-accent)]' : 'border-[var(--skipo-border-color)] hover:border-[var(--skipo-accent)]'}`}>
-              {renderTile ? renderTile(tile, selected) : <><div className="flex items-center gap-2 text-xs font-black uppercase">{tile.icon}{tile.title}</div><p className="mt-2 text-[11px] text-[var(--skipo-text-muted)]">{tile.description}</p>{tile.metadata && <div className="mt-2 text-[10px]">{tile.metadata}</div>}</>}
-            </button>;
+            return (
+              <div
+                key={tile.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => frnl.events.select(tile.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    frnl.events.select(tile.id);
+                  }
+                }}
+                className={`text-left p-4 border-2 bg-[var(--skipo-surface)] transition-colors cursor-pointer ${selected ? 'border-[var(--skipo-accent)]' : 'border-[var(--skipo-border-color)] hover:border-[var(--skipo-accent)]'}`}
+              >
+                {renderTile ? renderTile(tile, selected) : <><div className="flex items-center gap-2 text-xs font-black uppercase">{tile.icon}{tile.title}</div><p className="mt-2 text-[11px] text-[var(--skipo-text-muted)]">{tile.description}</p>{tile.metadata && <div className="mt-2 text-[10px]">{tile.metadata}</div>}</>}
+              </div>
+            );
           })}
         </div>}
     </section>
