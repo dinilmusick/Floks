@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { FolderOpen, HardDrive, Cloud, LogOut } from 'lucide-react';
+import { FolderOpen, HardDrive, Cloud, LogOut, Trash2 } from 'lucide-react';
 import { defineFrnlComponent } from '@ultrst-armada/frnlts';
 import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from '../../frnl/store.js';
@@ -67,7 +67,7 @@ export function WorkspaceTilesMenu({
   onSelectWorkspace,
   onCreateWorkspace,
   onUpdateWorkspace: _onUpdateWorkspace,
-  onDeleteWorkspace: _onDeleteWorkspace,
+  onDeleteWorkspace,
   onLogout,
   loading = false,
   error = null,
@@ -77,6 +77,9 @@ export function WorkspaceTilesMenu({
   const generated = useId().replace(/[:/]/g, '');
   const componentId = `workspaceTilesMenu.${generated}`;
   const [creating, setCreating] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [googleDriveConnectionId, setGoogleDriveConnectionId] = useState<string | undefined>();
   const [googleDriveErrorCode, setGoogleDriveErrorCode] = useState<string | undefined>();
   useEffect(() => {
@@ -108,8 +111,26 @@ export function WorkspaceTilesMenu({
     setGoogleDriveConnectionId(undefined);
     setGoogleDriveErrorCode(undefined);
     setCreating(false);
+    setConfirmDeleteId(null);
+    setDeletingId(null);
+    setDeleteError(null);
   }, [callbackOwner, effectiveUserId]);
 
+  const handleDeleteWorkspace = async (workspaceId: string) => {
+    if (!onDeleteWorkspace || deletingId) return;
+    setDeletingId(workspaceId);
+    setDeleteError(null);
+    try {
+      await onDeleteWorkspace(workspaceId);
+      setConfirmDeleteId(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete workspace.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const combinedError = error ?? deleteError;
   const handlers = useMemo(() => ({
     'workspaceTilesMenu.idle.select': (value: unknown) => onSelectWorkspace(value as WorkspaceRecord),
     'workspaceTilesMenu.idle.create': () => setCreating(true),
@@ -119,7 +140,7 @@ export function WorkspaceTilesMenu({
     id: componentId,
     definition: workspaceTilesMenuDefinition,
     store,
-    state: error ? 'error' : loading ? 'loading' : 'idle',
+    state: combinedError ? 'error' : loading ? 'loading' : 'idle',
     properties: { activeWorkspaceId, workspaceCount: workspaces.length },
     handlers,
   });
@@ -135,17 +156,71 @@ export function WorkspaceTilesMenu({
         subtitle="Workspace isolation and storage selection."
         tiles={workspaces}
         loading={loading}
-        error={error}
+        error={combinedError}
         createLabel="NEW WORKSPACE"
         onSelect={(ws) => frnl.events.select(ws)}
         onCreate={() => frnl.events.create(undefined)}
-        renderTile={(ws, selected) => (
-          <>
-            <div className="flex items-center gap-2 text-xs font-black uppercase">{ws.storageProvider === 'backblaze_b2' ? <Cloud size={14} /> : <HardDrive size={14} />}{ws.title || ws.name || 'Workspace'}</div>
-            <p className="mt-2 text-[11px] text-[var(--skipo-text-muted)]">{ws.description}</p>
-            <div className={`mt-2 text-[10px] ${selected || ws.id === activeWorkspaceId ? 'text-[var(--skipo-accent)]' : 'text-[var(--skipo-text-muted)]'}`}><FolderOpen size={11} className="inline mr-1" />{ws.workspacePath ?? ws.b2BucketName ?? ws.localFolderName ?? ws.id}</div>
-          </>
-        )}
+        renderTile={(ws, selected) => {
+          const isConfirming = confirmDeleteId === ws.id;
+          const isDeleting = deletingId === ws.id;
+          const displayName = ws.title || ws.name || 'Workspace';
+          return (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-black uppercase min-w-0">
+                  {ws.storageProvider === 'backblaze_b2' ? <Cloud size={14} className="shrink-0" /> : <HardDrive size={14} className="shrink-0" />}
+                  <span className="truncate">{displayName}</span>
+                </div>
+                {onDeleteWorkspace && (
+                  <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                    {isConfirming ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDeleteWorkspace(ws.id);
+                          }}
+                          className="h-6 px-2 border border-red-500/70 bg-red-500/20 text-red-200 text-[9px] font-black uppercase disabled:opacity-50"
+                        >
+                          {isDeleting ? '...' : 'DELETE'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteId(null);
+                          }}
+                          className="h-6 px-2 border border-[var(--skipo-border-color)] text-[var(--skipo-text-muted)] text-[9px] font-black uppercase disabled:opacity-50"
+                        >
+                          CANCEL
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Delete workspace ${displayName}`}
+                        title="Delete workspace"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteError(null);
+                          setConfirmDeleteId(ws.id);
+                        }}
+                        className="p-1 text-[var(--skipo-text-muted)] hover:text-red-400 transition-colors"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              <p className="mt-2 text-[11px] text-[var(--skipo-text-muted)]">{ws.description}</p>
+              <div className={`mt-2 text-[10px] ${selected || ws.id === activeWorkspaceId ? 'text-[var(--skipo-accent)]' : 'text-[var(--skipo-text-muted)]'}`}><FolderOpen size={11} className="inline mr-1" />{ws.workspacePath ?? ws.b2BucketName ?? ws.localFolderName ?? ws.id}</div>
+            </>
+          );
+        }}
       />
       <WorkspaceCreateDialog open={creating} userId={effectiveUserId} currentUser={currentUser} appName={appName} storageOptions={storageOptions} storageService={storageService} visibility={visibility} googleDriveConnectionId={googleDriveConnectionId} googleDriveErrorCode={googleDriveErrorCode} onClose={() => { setCreating(false); setGoogleDriveConnectionId(undefined); setGoogleDriveErrorCode(undefined); }} onSubmit={onCreateWorkspace} />
     </section>
