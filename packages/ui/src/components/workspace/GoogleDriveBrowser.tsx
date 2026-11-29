@@ -208,7 +208,7 @@ export function GoogleDriveBrowser({
   };
 
   const openFolder = async (folder: GoogleDriveFolder) => {
-    if (!connection || loading || mutating) return;
+    if (!connection) return;
     setCreatingFolder(false);
     setRenamingFolderId(null);
     if (await loadFolders(connection.id, folder.id)) {
@@ -217,7 +217,7 @@ export function GoogleDriveBrowser({
   };
 
   const navigateToPathIndex = async (index: number) => {
-    if (!connection || loading || mutating) return;
+    if (!connection) return;
     const nextPath = index < 0 ? [] : folderPath.slice(0, index + 1);
     const parentFolderId = nextPath[nextPath.length - 1]?.id;
     setCreatingFolder(false);
@@ -229,7 +229,13 @@ export function GoogleDriveBrowser({
 
   const goBack = async () => {
     if (!connection || folderPath.length === 0) return;
-    await navigateToPathIndex(folderPath.length - 2);
+    const nextPath = folderPath.slice(0, -1);
+    const parentFolderId = nextPath[nextPath.length - 1]?.id;
+    setCreatingFolder(false);
+    setRenamingFolderId(null);
+    if (await loadFolders(connection.id, parentFolderId)) {
+      setFolderPath(nextPath);
+    }
   };
 
   const selectCurrentFolder = () => {
@@ -398,8 +404,8 @@ export function GoogleDriveBrowser({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-        {folderPath.length > 0 && (
+      {folderPath.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
           <button
             type="button"
             onClick={() => void goBack()}
@@ -408,39 +414,39 @@ export function GoogleDriveBrowser({
           >
             <ArrowLeft size={11} /> Back
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => void navigateToPathIndex(-1)}
-          disabled={loading || mutating || folderPath.length === 0}
-          className="underline disabled:no-underline disabled:opacity-70"
-        >
-          {rootLabel}
-        </button>
-        {folderPath.map((entry, index) => (
-          <React.Fragment key={entry.id}>
-            <span className="opacity-50">/</span>
-            <button
-              type="button"
-              onClick={() => void navigateToPathIndex(index)}
-              disabled={loading || mutating || index === folderPath.length - 1}
-              className="max-w-[140px] truncate underline disabled:no-underline disabled:opacity-70"
-            >
-              {entry.name}
-            </button>
-          </React.Fragment>
-        ))}
-        {folderPath.length > 0 && onSelectFolder && (
           <button
             type="button"
-            onClick={selectCurrentFolder}
+            onClick={() => void navigateToPathIndex(-1)}
             disabled={loading || mutating}
-            className="ml-auto border px-2 py-1 text-[10px] font-bold disabled:opacity-50"
+            className="underline disabled:no-underline disabled:opacity-70"
           >
-            {useCurrentFolderLabel}
+            {rootLabel}
           </button>
-        )}
-      </div>
+          {folderPath.map((entry, index) => (
+            <React.Fragment key={entry.id}>
+              <span className="opacity-50">/</span>
+              <button
+                type="button"
+                onClick={() => void navigateToPathIndex(index)}
+                disabled={loading || mutating || index === folderPath.length - 1}
+                className="max-w-[140px] truncate underline disabled:no-underline disabled:opacity-70"
+              >
+                {entry.name}
+              </button>
+            </React.Fragment>
+          ))}
+          {onSelectFolder && (
+            <button
+              type="button"
+              onClick={selectCurrentFolder}
+              disabled={loading || mutating}
+              className="ml-auto border px-2 py-1 text-[10px] font-bold disabled:opacity-50"
+            >
+              {useCurrentFolderLabel}
+            </button>
+          )}
+        </div>
+      )}
 
       {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
       {error && (authorizationErrorCode.includes('EXPIRED') || authorizationErrorCode.includes('REVOKED') || authorizationErrorCode === 'INVALID_GRANT') && connectGoogleDrive && (
