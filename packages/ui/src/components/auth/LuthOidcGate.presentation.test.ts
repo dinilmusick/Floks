@@ -6,7 +6,8 @@ const gate = fs.readFileSync(path.join(process.cwd(), 'packages/ui/src/component
 
 describe('polished canonical OAuth login gate', () => {
   it('keeps canonical first-party auth and verified callback lifecycle', () => {
-    expect(gate).toContain('createApplicationAuthClient()');
+    expect(gate).toContain('createApplicationAuthClient(');
+    expect(gate).toContain('globalThis.fetch(input, init)');
     expect(gate).toContain('client.getSession()');
     expect(gate).toContain('signIn: (returnTo?: string) => client.startSignIn(returnTo)');
     expect(gate).toContain('auth.client.signInWithGoogle()');
