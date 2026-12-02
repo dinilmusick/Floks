@@ -343,4 +343,27 @@ describe('WorkspaceCreateDialog Google Drive integration', () => {
     expect(JSON.stringify(input)).not.toContain('test-key-id');
   });
 
+  it('strips URL hashes and stale Google Drive callback query params from returnTo', async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=s1',
+      expiresAt: '2026-12-01T12:00:00Z',
+    });
+    const service = createKloksWorkspaceStorageService({ invoke });
+    const location = {
+      href: 'https://app.example.test/workspaces?tab=cloud&googleDriveConnected=0&googleDriveError=denied&googleDriveConnectionId=old&googleDriveErrorCode=E1#panel',
+      origin: 'https://app.example.test',
+      assign: vi.fn(),
+    };
+    vi.stubGlobal('window', { location });
+    try {
+      await service.connectGoogleDrive?.('user-1');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(invoke).toHaveBeenCalledWith('kloks.backend.storage', 'createGoogleDriveAuthorizationRequest', {
+      userId: 'user-1',
+      returnTo: 'https://app.example.test/workspaces?tab=cloud',
+    });
+  });
+
 });

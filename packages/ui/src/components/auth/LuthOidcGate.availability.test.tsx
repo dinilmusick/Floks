@@ -40,13 +40,23 @@ describe('LuthOidcGate public sign-in availability', () => {
     expect(screen.getByRole('button', { name: 'CONTINUE WITH GOOGLE' })).toBeTruthy();
   });
 
-  it('keeps login usable after a failed session check without disclosing session diagnostics', async () => {
+  it('keeps login usable after a failed session check while surfacing a sanitized error banner', async () => {
     mocks.getSession.mockRejectedValueOnce(new Error('[AUTH_SESSION_UNAVAILABLE] Application authentication service is unavailable.'));
     render(<LuthOidcGate appName="Sample" authenticatedContent={<main>Protected workspace</main>} />);
     await waitFor(() => expect(mocks.getSession).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByRole('button', { name: 'CONTINUE WITH GOOGLE' })).toBeTruthy());
+    expect(screen.getByText('Application authentication service is unavailable.')).toBeTruthy();
+    expect(screen.queryByText(/AUTH_SESSION_UNAVAILABLE/)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('Protected workspace')).toBeNull();
+
+    mocks.getSession.mockResolvedValueOnce({
+      authenticated: true,
+      user: { id: 'recovered-user', email: 'recovered@example.test' },
+    });
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(await screen.findByText('Protected workspace')).toBeTruthy();
+    expect(screen.queryByText('Application authentication service is unavailable.')).toBeNull();
   });
 
   it('shows a loading screen during revalidation after a verified login', async () => {

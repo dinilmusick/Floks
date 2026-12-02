@@ -326,9 +326,15 @@ export function createKloksWorkspaceStorageService(
       if (typeof window === 'undefined') {
         throw new Error('Google Drive authorization can only start in a browser.');
       }
+      const currentUrl = new URL(window.location.href);
+      currentUrl.hash = '';
+      currentUrl.searchParams.delete('googleDriveConnected');
+      currentUrl.searchParams.delete('googleDriveError');
+      currentUrl.searchParams.delete('googleDriveConnectionId');
+      currentUrl.searchParams.delete('googleDriveErrorCode');
       const result = await invoker.invoke('kloks.backend.storage', 'createGoogleDriveAuthorizationRequest', {
         userId,
-        returnTo: window.location.href,
+        returnTo: currentUrl.toString(),
       }) as { authorizationUrl?: unknown };
       const authorizationUrl = result?.authorizationUrl;
       if (typeof authorizationUrl !== 'string') {

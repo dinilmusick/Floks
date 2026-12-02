@@ -25,7 +25,10 @@ export interface ApplicationOidcAuth {
  * rather than reimplementing callback or session hydration.
  */
 export function useApplicationOidcAuth(): ApplicationOidcAuth {
-  const client = useMemo(() => createApplicationAuthClient(), []);
+  const client = useMemo(
+    () => createApplicationAuthClient({ fetcher: (input, init) => globalThis.fetch(input, init) }),
+    [],
+  );
   const [session, setSession] = useState<LuthSessionResult>({ authenticated: false });
   const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -154,11 +157,16 @@ export function LuthOidcGate({
     }
   };
 
+  const visibleAuthError = auth.error
+    ? auth.error.replace(/^\[[A-Z0-9_]+\]\s*/, '').trim() || 'Authentication service unavailable.'
+    : null;
+
   return (
     <AuthPage
       appName={appName}
       appSubtitle="WORKSPACE"
       footerText=""
+      authError={visibleAuthError}
       onLogin={signInEmail}
       onRegister={signUpEmail}
       onGoogleSignIn={async () => {
