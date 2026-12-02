@@ -60,7 +60,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [iconError, setIconError] = useState(false);
-  const iconSrc = typeof appIcon === 'string' ? appIcon : '/src/frontend/assets/app-icon.svg';
+  const iconSrc = typeof appIcon === 'string' && appIcon.trim().length > 0 ? appIcon.trim() : null;
   const emailValid = email.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   useEffect(() => { setError(authError ?? null); }, [authError]);
@@ -112,7 +112,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <div className="flex items-center gap-3">
           {appIcon && typeof appIcon !== 'string' ? (
             <div className="w-8 h-8 shrink-0 flex items-center justify-center">{appIcon}</div>
-          ) : !iconError ? (
+          ) : iconSrc && !iconError ? (
             <div className="w-8 h-8 shrink-0 flex items-center justify-center overflow-hidden rounded bg-[var(--skipo-surface)] border border-[var(--skipo-border-color)]">
               <img
                 src={iconSrc}
