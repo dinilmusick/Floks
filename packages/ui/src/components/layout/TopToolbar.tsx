@@ -8,6 +8,7 @@ export interface TopToolbarTab {
   id: string;
   label: string;
   icon?: React.ReactNode;
+  hideLabel?: boolean;
   disabled?: boolean;
 }
 
@@ -18,6 +19,7 @@ export interface TopToolbarProps extends Omit<React.HTMLAttributes<HTMLElement>,
   activeTabId?: string;
   onSelectTab?: (tabId: string) => void;
   actions?: React.ReactNode;
+  iconOnly?: boolean;
 }
 
 /**
@@ -31,6 +33,7 @@ export const TopToolbar = forwardRef<HTMLElement, TopToolbarProps>(({
   activeTabId,
   onSelectTab,
   actions,
+  iconOnly,
   className = '',
   ...props
 }, ref) => {
@@ -89,19 +92,26 @@ export const TopToolbar = forwardRef<HTMLElement, TopToolbarProps>(({
         >
           {tabs.map((tab) => {
             const isActive = tab.id === activeTabId;
+            const shouldHideLabel = tab.hideLabel ?? (iconOnly ?? Boolean(tab.icon));
+            const isIconOnlyTab = Boolean(shouldHideLabel && tab.icon);
             return (
               <BaseTooltip key={tab.id} content={`SWITCH VIEW: ${tab.label.toUpperCase()}`}>
                 <BaseButton
                   role="tab"
                   size="sm"
+                  aria-label={tab.label}
                   aria-selected={isActive}
                   disabled={tab.disabled}
                   variant={isActive ? 'accent' : 'ghost'}
                   onClick={() => onSelectTab && onSelectTab(tab.id)}
-                  className={`skipo-tab-item ${isActive ? 'skipo-tab-item--active' : ''}`}
+                  className={`skipo-tab-item ${isActive ? 'skipo-tab-item--active' : ''} ${isIconOnlyTab ? 'skipo-tab-item--icon-only' : ''}`}
                   style={{
                     height: '28px',
-                    padding: '0 10px',
+                    width: isIconOnlyTab ? '28px' : undefined,
+                    padding: isIconOnlyTab ? '0' : '0 10px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     fontFamily: 'var(--skipo-font-mono)',
                     fontSize: '11px',
                     fontWeight: 800,
@@ -109,7 +119,7 @@ export const TopToolbar = forwardRef<HTMLElement, TopToolbarProps>(({
                   }}
                 >
                   {tab.icon}
-                  <span>{tab.label}</span>
+                  {!isIconOnlyTab && <span>{tab.label}</span>}
                 </BaseButton>
               </BaseTooltip>
             );
