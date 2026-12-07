@@ -77,10 +77,13 @@ function socketPoint(node: GraphNode, socketId: string, output: boolean, viewpor
   const sockets = output ? node.outputs ?? [] : node.inputs ?? [];
   const foundIndex = sockets.findIndex((socket) => socket.id === socketId);
   const index = foundIndex >= 0 ? foundIndex : 0;
-  const width = node.width ?? 150;
-  const height = node.height ?? 100;
-  const y = height / 2 + (index - Math.max(0, sockets.length - 1) / 2) * 28;
-  const x = output ? width : 0;
+  const socket = sockets[index];
+  const total = sockets.length || 1;
+  const width = node.width ?? 130;
+  const height = node.height ?? 130;
+  const topOffset = total === 1 ? height * 0.45 : (height * 0.25) + index * 24;
+  const x = (output ? width : 0) + (socket?.offset?.x ?? 0);
+  const y = topOffset + (socket?.offset?.y ?? 0);
   return {
     x: node.position.x * viewport.zoom + viewport.panX + x * viewport.zoom,
     y: node.position.y * viewport.zoom + viewport.panY + y * viewport.zoom,
