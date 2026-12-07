@@ -16,6 +16,8 @@ export interface Socket2DProps {
   onHover?: (info: { nodeId: string; socket: NodeSocketDescriptor; screenX: number; screenY: number } | null) => void;
   onMouseDown?: (nodeId: string, socket: NodeSocketDescriptor, e: React.MouseEvent) => void;
   onMouseUp?: (nodeId: string, socket: NodeSocketDescriptor, e: React.MouseEvent) => void;
+  onPointerDown?: (nodeId: string, socket: NodeSocketDescriptor, e: React.PointerEvent) => void;
+  onPointerUp?: (nodeId: string, socket: NodeSocketDescriptor, e: React.PointerEvent) => void;
 }
 
 /**
@@ -34,6 +36,8 @@ export const Socket2D: React.FC<Socket2DProps> = ({
   onHover,
   onMouseDown,
   onMouseUp,
+  onPointerDown,
+  onPointerUp,
 }) => {
   const sigDef = SIGNAL_TYPES[socket.signalType] || SIGNAL_TYPES.trigger;
   const colorStr = sigDef.colorStr;
@@ -47,7 +51,11 @@ export const Socket2D: React.FC<Socket2DProps> = ({
   return (
     <div
       id={`socket-2d-${nodeId}-${resolvedDirection}-${portKey}`}
-      className={`flex items-center gap-1.5 cursor-pointer group/sock select-none ${
+      data-floks-socket-node={nodeId}
+      data-floks-socket-id={portKey}
+      data-floks-socket-type={isInput ? 'input' : 'output'}
+      style={{ touchAction: 'none' }}
+      className={`flex items-center gap-1.5 py-1 px-1 min-h-[26px] cursor-pointer group/sock select-none ${
         isInput ? 'justify-start' : 'justify-end ml-auto'
       }`}
       onMouseEnter={(e) => {
@@ -60,6 +68,20 @@ export const Socket2D: React.FC<Socket2DProps> = ({
         });
       }}
       onMouseLeave={() => hoverCb?.(null)}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          e.stopPropagation();
+          if (onPointerDown) onPointerDown(nodeId, socket, e);
+          else downCb?.(nodeId, socket, e as unknown as React.MouseEvent);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          e.stopPropagation();
+          if (onPointerUp) onPointerUp(nodeId, socket, e);
+          else upCb?.(nodeId, socket, e as unknown as React.MouseEvent);
+        }
+      }}
       onMouseDown={(e) => {
         e.stopPropagation();
         downCb?.(nodeId, socket, e);
