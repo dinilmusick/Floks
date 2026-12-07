@@ -8,9 +8,12 @@ export interface NodeCardProps {
   node: GraphNode;
   selected?: boolean;
   onMouseDown?: (e: React.MouseEvent, nodeId: string) => void;
+  onPointerDown?: (e: React.PointerEvent, nodeId: string) => void;
   onDoubleClick?: (nodeId: string) => void;
   onSocketMouseDown?: (e: React.MouseEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onSocketMouseUp?: (e: React.MouseEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
+  onSocketPointerDown?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
+  onSocketPointerUp?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onSocketNudgeChange?: (nodeId: string, socketId: string, nudge: { x: number; y: number }) => void;
   getSocketTelemetry?: (nodeId: string, socketId: string, isOutput: boolean) => MovableSocketTelemetry | undefined;
 }
@@ -63,9 +66,12 @@ export function NodeCard({
   node,
   selected,
   onMouseDown,
+  onPointerDown,
   onDoubleClick,
   onSocketMouseDown,
   onSocketMouseUp,
+  onSocketPointerDown,
+  onSocketPointerUp,
   onSocketNudgeChange,
   getSocketTelemetry
 }: NodeCardProps) {
@@ -75,13 +81,20 @@ export function NodeCard({
 
   return (
     <div
+      data-floks-node-id={node.id}
       style={{
         position: 'absolute',
         left: node.position.x,
         top: node.position.y,
         width,
         height,
-        userSelect: 'none'
+        userSelect: 'none',
+        touchAction: 'none',
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          onPointerDown?.(e, node.id);
+        }
       }}
       onMouseDown={(e) => onMouseDown?.(e, node.id)}
       onDoubleClick={() => onDoubleClick?.(node.id)}
@@ -184,6 +197,8 @@ export function NodeCard({
             topOffset={topOffset}
             onMouseDown={onSocketMouseDown}
             onMouseUp={onSocketMouseUp}
+            onPointerDown={onSocketPointerDown}
+            onPointerUp={onSocketPointerUp}
             onSocketNudgeChange={onSocketNudgeChange}
             telemetry={getSocketTelemetry?.(node.id, socket.id, false)}
           />
@@ -203,6 +218,8 @@ export function NodeCard({
             topOffset={topOffset}
             onMouseDown={onSocketMouseDown}
             onMouseUp={onSocketMouseUp}
+            onPointerDown={onSocketPointerDown}
+            onPointerUp={onSocketPointerUp}
             onSocketNudgeChange={onSocketNudgeChange}
             telemetry={getSocketTelemetry?.(node.id, socket.id, true)}
           />
