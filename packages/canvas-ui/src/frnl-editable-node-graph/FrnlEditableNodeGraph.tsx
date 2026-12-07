@@ -192,6 +192,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
         position: 'relative',
         width: '100%',
         height: '100%',
+        touchAction: 'none',
+        overscrollBehavior: 'contain',
         background: frnl.visualParameters.canvasBackground as string,
         opacity: frnl.visualParameters.opacity as number | undefined,
         ...style
@@ -257,11 +259,15 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
 
       {predictive.isActive && predictive.ghostNodes.length > 0 && (
         <>
-          <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 60, display: 'flex', gap: 4, pointerEvents: 'auto' }}>
-            <button type="button" onClick={predictive.prevScenario}>←</button>
-            <span style={{ padding: '3px 6px', fontSize: 11 }}>Scenario {predictive.scenarioIndex + 1}</span>
-            <button type="button" onClick={predictive.nextScenario}>→</button>
-            <button type="button" onClick={() => { predictive.solidifyAll(); onPredictiveSolidifyAll?.(predictive.ghostNodes as any[]); }}>Solidify all</button>
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            style={{ position: 'absolute', top: 10, right: 10, zIndex: 60, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, maxWidth: 'calc(100% - 20px)', pointerEvents: 'auto' }}
+          >
+            <button type="button" onClick={predictive.prevScenario} style={{ minWidth: 34, minHeight: 34, padding: '4px 8px', touchAction: 'manipulation' }}>←</button>
+            <span style={{ padding: '4px 8px', fontSize: 11 }}>Scenario {predictive.scenarioIndex + 1}</span>
+            <button type="button" onClick={predictive.nextScenario} style={{ minWidth: 34, minHeight: 34, padding: '4px 8px', touchAction: 'manipulation' }}>→</button>
+            <button type="button" onClick={() => { predictive.solidifyAll(); onPredictiveSolidifyAll?.(predictive.ghostNodes as any[]); }} style={{ minHeight: 34, padding: '4px 10px', touchAction: 'manipulation' }}>Solidify all</button>
           </div>
           <div aria-label="Predictive nodes" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45 }}>
             {predictive.ghostNodes.map((ghost: any) => {
@@ -272,7 +278,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
                 <button
                   key={ghost.id}
                   type="button"
-                  style={{ position: 'absolute', left: x, top: y, transform: 'translate(-50%, -50%)', pointerEvents: 'auto', opacity: 0.72, border: '1px dashed var(--skipo-accent, #61afef)', background: 'var(--skipo-surface, #20242b)', color: 'var(--skipo-text, #fff)', padding: '6px 10px', borderRadius: 6 }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  style={{ position: 'absolute', left: x, top: y, transform: 'translate(-50%, -50%)', pointerEvents: 'auto', opacity: 0.78, border: '1px dashed var(--skipo-accent, #61afef)', background: 'var(--skipo-surface, #20242b)', color: 'var(--skipo-text, #fff)', padding: '8px 12px', minHeight: 36, borderRadius: 6, touchAction: 'manipulation' }}
                   onClick={() => onPredictiveSolidify?.(ghost.id)}
                 >
                   {ghost.prototypeNode?.label ?? ghost.label ?? ghost.id}
@@ -283,9 +290,14 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
         </>
       )}
       {predictive.isActive && predictive.selectedNodesWithGhosts.size > 0 && (
-        <div aria-label="Predictive node actions" style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 60, display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'auto' }}>
+        <div
+          aria-label="Predictive node actions"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', left: 10, bottom: 'max(60px, calc(env(safe-area-inset-bottom) + 52px))', zIndex: 60, display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 'calc(100% - 20px)', pointerEvents: 'auto' }}
+        >
           {Array.from(predictive.selectedNodesWithGhosts.entries()).map(([nodeId, ghosts]) => (
-            <button key={nodeId} type="button" onClick={() => { predictive.solidifyAllForNode(nodeId); onPredictiveSolidifyAllForNode?.(nodeId, ghosts as any[]); }}>
+            <button key={nodeId} type="button" style={{ minHeight: 36, padding: '6px 10px', touchAction: 'manipulation' }} onClick={() => { predictive.solidifyAllForNode(nodeId); onPredictiveSolidifyAllForNode?.(nodeId, ghosts as any[]); }}>
               Solidify all for {nodeId} ({ghosts.length})
             </button>
           ))}
