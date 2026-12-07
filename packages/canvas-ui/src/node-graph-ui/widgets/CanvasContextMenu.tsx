@@ -27,9 +27,18 @@ export function CanvasContextMenu({
   onClearSelection,
   onClose
 }: CanvasContextMenuProps) {
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+  const clampedLeft = typeof window !== 'undefined'
+    ? Math.max(12, Math.min(window.innerWidth - 200, x))
+    : x;
+  const clampedTop = typeof window !== 'undefined'
+    ? Math.max(12, Math.min(window.innerHeight - 260, y))
+    : y;
+
   const itemStyle: React.CSSProperties = {
-    padding: '6px 12px',
-    fontSize: '11px',
+    padding: isCompactViewport ? '11px 14px' : '6px 12px',
+    minHeight: isCompactViewport ? '42px' : undefined,
+    fontSize: isCompactViewport ? '13px' : '11px',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
@@ -37,7 +46,8 @@ export function CanvasContextMenu({
     gap: '12px',
     color: 'var(--skipo-text, #fff)',
     borderRadius: '4px',
-    userSelect: 'none'
+    userSelect: 'none',
+    touchAction: 'manipulation',
   };
 
   const shortcutStyle: React.CSSProperties = {
@@ -48,21 +58,39 @@ export function CanvasContextMenu({
 
   return (
     <div
-      style={{
+      style={isCompactViewport ? {
+        position: 'fixed',
+        left: 12,
+        right: 12,
+        bottom: 'max(12px, env(safe-area-inset-bottom))',
+        maxHeight: '65dvh',
+        overflowY: 'auto',
+        backgroundColor: 'var(--skipo-surface, #1e1e1e)',
+        border: '1px solid var(--skipo-border, #333)',
+        borderRadius: '12px',
+        boxShadow: '0 8px 28px rgba(0, 0, 0, 0.7)',
+        padding: '8px',
+        zIndex: 80,
+        fontFamily: 'Inter, system-ui, sans-serif',
+        touchAction: 'manipulation',
+      } : {
         position: 'absolute',
-        left: x,
-        top: y,
+        left: clampedLeft,
+        top: clampedTop,
         minWidth: '180px',
+        maxWidth: 'calc(100vw - 24px)',
         backgroundColor: 'var(--skipo-surface, #1e1e1e)',
         border: '1px solid var(--skipo-border, #333)',
         borderRadius: '6px',
         boxShadow: '0 6px 20px rgba(0, 0, 0, 0.6)',
         padding: '4px',
         zIndex: 60,
-        fontFamily: 'Inter, system-ui, sans-serif'
+        fontFamily: 'Inter, system-ui, sans-serif',
+        touchAction: 'manipulation',
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Node Spawn Section / Tile Menu */}
       {onOpenSpawnMenu && (
