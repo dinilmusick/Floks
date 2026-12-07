@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import type {SpaceNode, NodeConnection, PredictiveGhostNode} from '@floks/contracts';
+import type {SpaceNode, NodeConnection, PredictiveGhostNode, NodeDefinition} from '@floks/contracts';
 import {computePredictiveGraph} from '@floks/contracts';
 
 export interface UsePredictiveGraph2DProps {
@@ -7,6 +7,7 @@ export interface UsePredictiveGraph2DProps {
   connections: NodeConnection[];
   selectedNodeId: string | null;
   selectedNodeIds?: string[];
+  availableNodeTypes?: NodeDefinition[];
   onSolidifyPredictiveNodes?: (ghosts: PredictiveGhostNode[]) => void;
 }
 
@@ -17,6 +18,7 @@ export function usePredictiveGraph2D({
   connections,
   selectedNodeId,
   selectedNodeIds = [],
+  availableNodeTypes,
   onSolidifyPredictiveNodes,
 }: UsePredictiveGraph2DProps) {
 
@@ -47,8 +49,8 @@ export function usePredictiveGraph2D({
         selectedNodesWithGhosts: new Map<string, PredictiveGhostNode[]>(),
       };
     }
-    return computePredictiveGraph(targetNodes, connections, scenarioIndex);
-  }, [isActive, targetNodes, connections, scenarioIndex]);
+    return computePredictiveGraph(targetNodes, connections, scenarioIndex, availableNodeTypes);
+  }, [isActive, targetNodes, connections, scenarioIndex, availableNodeTypes]);
 
   // Keyboard shortcut controller
   useEffect(() => {

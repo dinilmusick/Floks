@@ -22,6 +22,7 @@ export interface FrnlEditableNodeGraphProps {
   magneticCutoff?: number;
   signalTelemetryEnabled?: boolean;
   getSocketTelemetry?: (node: GraphNode, socketId: string, isOutput: boolean) => unknown;
+  renderNodeDetails?: (node: GraphNode) => React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
   onNodesChange?: (nodes: GraphNode[]) => void;
@@ -101,8 +102,9 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   magneticEnabled = true,
   autoSolidifyEnabled = false,
   magneticCutoff = 320,
-  signalTelemetryEnabled = false,
+  signalTelemetryEnabled = true,
   getSocketTelemetry,
+  renderNodeDetails,
   className,
   style,
   onNodesChange,
@@ -118,6 +120,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
 }) => {
   const store = useFloksFrnlStore();
   const [traces, setTraces] = useState<Trace[]>([]);
+  const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
+  const [isDetailsPinned, setIsDetailsPinned] = useState(false);
   const manager = useMemo(() => new MagneticGraphManager(magneticCutoff), [magneticCutoff]);
 
   const predictive = usePredictiveGraph2D({
@@ -125,10 +129,22 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     connections: edges as any,
     selectedNodeId: selectedNodeIds.size === 1 ? Array.from(selectedNodeIds)[0] : null,
     selectedNodeIds: Array.from(selectedNodeIds),
+    availableNodeTypes,
     onSolidifyPredictiveNodes: (ghosts) => {
       for (const ghost of ghosts) onPredictiveSolidify?.(ghost.id, ghost);
     },
   });
+
+  useEffect(() => {
+    if (selectedNodeIds.size === 1) {
+      const onlyId = Array.from(selectedNodeIds)[0] ?? null;
+      if (!isDetailsPinned || !inspectedNodeId) {
+        setInspectedNodeId(onlyId);
+      }
+    } else if (selectedNodeIds.size === 0 && !isDetailsPinned) {
+      setInspectedNodeId(null);
+    }
+  }, [selectedNodeIds, isDetailsPinned, inspectedNodeId]);
 
   useEffect(() => {
     if (!ConnectionRuleStore.isInitialized()) ConnectionRuleStore.initializeDefaults();
@@ -185,6 +201,107 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
 
   const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
 
+  const visibleTraces = useMemo(() => {
+    if (traces.length === 0) return [];
+    const connectedPairs = new Set<string>();
+    for (const edge of edges) {
+      connectedPairs.add(`${edge.source}:${edge.sourceSocket}->${edge.target}:${edge.targetSocket}`);
+      connectedPairs.add(`${edge.source}->${edge.target}`);
+    }
+    const seen = new Set<string>();
+    return traces.filter((trace) => {
+      const pairKey = `${trace.sourceNodeId}:${trace.sourceHandleId}->${trace.targetNodeId}:${trace.targetHandleId}`;
+      const nodeKey = `${trace.sourceNodeId}->${trace.targetNodeId}`;
+      if (connectedPairs.has(pairKey) || connectedPairs.has(nodeKey)) return false;
+      const uid = trace.id || pairKey;
+      if (seen.has(uid)) return false;
+      seen.add(uid);
+      return true;
+    });
+  }, [traces, edges]);
+
+  const handleSolidifyTrace = (trace: Trace) => {
+    if (onMagneticTraceSolidify) {
+      frnl.events.magneticTraceSolidify(trace);
+      return;
+    }
+    if (!onEdgesChange) return;
+    const exists = edges.some(
+      (e) =>
+        e.source === trace.sourceNodeId &&
+        e.target === trace.targetNodeId &&
+        e.sourceSocket === trace.sourceHandleId &&
+        e.targetSocket === trace.targetHandleId
+    );
+    if (!exists) {
+      frnl.events.edgesChange([
+        ...edges,
+        {
+          id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          source: trace.sourceNodeId,
+          sourceSocket: trace.sourceHandleId,
+          target: trace.targetNodeId,
+          targetSocket: trace.targetHandleId,
+          wireType: trace.wireType,
+          locked: true,
+        },
+      ]);
+    }
+  };
+
+  const handleSolidifyPredictiveGhost = (ghost: any) => {
+    if (onPredictiveSolidify) {
+      onPredictiveSolidify(ghost.id, ghost);
+      return;
+    }
+    const proto = ghost?.prototypeNode as GraphNode | undefined;
+    if (!proto || !onNodesChange) return;
+    const nodeExists = nodes.some((n) => n.id === proto.id);
+    if (!nodeExists) {
+      frnl.events.nodesChange([...nodes, proto]);
+    }
+    if (onEdgesChange && ghost.parentNodeId && ghost.matchingSocketId && ghost.parentSocketId) {
+      const isGhostToParent = ghost.parentSocketPolarity === 'input';
+      const newEdge: GraphEdge = {
+        id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        source: isGhostToParent ? proto.id : ghost.parentNodeId,
+        sourceSocket: isGhostToParent ? ghost.matchingSocketId : ghost.parentSocketId,
+        target: isGhostToParent ? ghost.parentNodeId : proto.id,
+        targetSocket: isGhostToParent ? ghost.parentSocketId : ghost.matchingSocketId,
+        locked: true,
+      };
+      frnl.events.edgesChange([...edges, newEdge]);
+    }
+  };
+
+  const effectiveGetSocketTelemetry = useMemo(() => {
+    if (!signalTelemetryEnabled) return undefined;
+    if (getSocketTelemetry) {
+      return (node: GraphNode, socketId: string, isOutput: boolean) => getSocketTelemetry(node, socketId, isOutput);
+    }
+    return (node: GraphNode, socketId: string, isOutput: boolean) => {
+      const socketList = isOutput ? node.outputs : node.inputs;
+      const socket = socketList?.find((s) => s.id === socketId);
+      const data = (node as any).data as Record<string, any> | undefined;
+      const directVal = isOutput
+        ? (data?.signalValues?.[socketId] ?? data?.outputs?.[socketId] ?? data?.lastOutput)
+        : (data?.configuredInputs?.[socketId] ?? data?.signalValues?.[socketId] ?? data?.inputs?.[socketId]);
+      const connectedEdge = edges.find((ed) =>
+        isOutput ? (ed.source === node.id && ed.sourceSocket === socketId) : (ed.target === node.id && ed.targetSocket === socketId)
+      ) as any;
+      const edgeVal = connectedEdge?.lastSignalPayload ?? connectedEdge?.value;
+      const value = directVal !== undefined ? directVal : edgeVal;
+      const signalType = String(socket?.dataType || socket?.signalType || connectedEdge?.wireType || 'ANY');
+      return {
+        signalType,
+        value,
+        active: value !== undefined || Boolean(connectedEdge),
+      };
+    };
+  }, [signalTelemetryEnabled, getSocketTelemetry, edges]);
+
+  const inspectedNode = inspectedNodeId ? nodeMap.get(inspectedNodeId) ?? null : null;
+
   return (
     <div
       id={id}
@@ -213,31 +330,80 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
         onViewportChange={(next) => frnl.events.viewportChange(next)}
         onSelectionChange={(next) => frnl.events.selectionChange(next)}
         onNodeDoubleClick={onNodeDoubleClick}
-        getSocketTelemetry={signalTelemetryEnabled && getSocketTelemetry
-          ? (node, socketId, isOutput) => getSocketTelemetry(node, socketId, isOutput)
-          : undefined}
+        getSocketTelemetry={effectiveGetSocketTelemetry}
       />
 
-      {traces.length > 0 && (
-        <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 40 }}>
-          {traces.map((trace) => {
-            const source = nodeMap.get(trace.sourceNodeId);
-            const target = nodeMap.get(trace.targetNodeId);
-            if (!source || !target) return null;
-            const a = socketPoint(source, trace.sourceHandleId, true, viewport);
-            const b = socketPoint(target, trace.targetHandleId, false, viewport);
-            return (
-              <line
-                key={trace.id}
-                x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                stroke={String(frnl.visualParameters.magneticColor ?? '#38bdf8')}
-                strokeWidth={2}
-                strokeDasharray="6 4"
-                opacity={0.8}
-              />
-            );
-          })}
-        </svg>
+      {visibleTraces.length > 0 && (
+        <>
+          <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 40 }}>
+            {visibleTraces.map((trace) => {
+              const source = nodeMap.get(trace.sourceNodeId);
+              const target = nodeMap.get(trace.targetNodeId);
+              if (!source || !target) return null;
+              const a = socketPoint(source, trace.sourceHandleId, true, viewport);
+              const b = socketPoint(target, trace.targetHandleId, false, viewport);
+              return (
+                <line
+                  key={trace.id}
+                  x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                  stroke={String(frnl.visualParameters.magneticColor ?? '#38bdf8')}
+                  strokeWidth={2}
+                  strokeDasharray="6 4"
+                  opacity={0.8}
+                />
+              );
+            })}
+          </svg>
+          <div aria-label="Ghost wire solidify controls" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 42 }}>
+            {visibleTraces.map((trace) => {
+              const source = nodeMap.get(trace.sourceNodeId);
+              const target = nodeMap.get(trace.targetNodeId);
+              if (!source || !target) return null;
+              const a = socketPoint(source, trace.sourceHandleId, true, viewport);
+              const b = socketPoint(target, trace.targetHandleId, false, viewport);
+              const midX = (a.x + b.x) / 2;
+              const midY = (a.y + b.y) / 2;
+              return (
+                <button
+                  key={`solidify-${trace.id}`}
+                  type="button"
+                  aria-label={`Solidify connection ${trace.sourceHandleId} to ${trace.targetHandleId}`}
+                  title={`Solidify connection: ${trace.sourceHandleId} → ${trace.targetHandleId}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSolidifyTrace(trace);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    left: midX,
+                    top: midY,
+                    transform: 'translate(-50%, -50%)',
+                    pointerEvents: 'auto',
+                    width: 26,
+                    height: 26,
+                    borderRadius: '50%',
+                    border: '2px solid #38bdf8',
+                    backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                    color: '#38bdf8',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    boxShadow: '0 0 12px rgba(56, 189, 248, 0.55)',
+                    touchAction: 'manipulation',
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                  </svg>
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {predictive.isActive && predictive.traces.length > 0 && (
@@ -283,7 +449,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
                   style={{ position: 'absolute', left: x, top: y, transform: 'translate(-50%, -50%)', pointerEvents: 'auto', opacity: 0.78, border: '1px dashed var(--skipo-accent, #61afef)', background: 'var(--skipo-surface, #20242b)', color: 'var(--skipo-text, #fff)', padding: '8px 12px', minHeight: 36, borderRadius: 6, touchAction: 'manipulation' }}
-                  onClick={() => onPredictiveSolidify?.(ghost.id)}
+                  onClick={() => handleSolidifyPredictiveGhost(ghost)}
                 >
                   {ghost.prototypeNode?.label ?? ghost.label ?? ghost.id}
                 </button>
@@ -291,6 +457,131 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
             })}
           </div>
         </>
+      )}
+      {inspectedNode && (
+        <aside
+          aria-label="Node details panel"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            top: 12,
+            left: 12,
+            width: 'min(290px, calc(100% - 24px))',
+            maxHeight: 'calc(100% - 24px)',
+            overflowY: 'auto',
+            zIndex: 65,
+            pointerEvents: 'auto',
+            backgroundColor: 'var(--skipo-surface, rgba(17, 24, 39, 0.94))',
+            border: '1px solid var(--skipo-border, rgba(148, 163, 184, 0.25))',
+            borderRadius: 8,
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            color: 'var(--skipo-text, #f8fafc)',
+            padding: 12,
+            fontSize: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', paddingBottom: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {inspectedNode.label || inspectedNode.name || inspectedNode.type}
+              </div>
+              <div style={{ fontSize: 10, opacity: 0.7, fontFamily: 'monospace' }}>{inspectedNode.type}</div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+              <button
+                type="button"
+                aria-label={isDetailsPinned ? 'Unpin details panel' : 'Pin details panel'}
+                aria-pressed={isDetailsPinned}
+                title={isDetailsPinned ? 'Unpin details panel' : 'Pin details panel'}
+                onClick={() => setIsDetailsPinned((p) => !p)}
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 5,
+                  border: `1px solid ${isDetailsPinned ? 'var(--skipo-accent, #38bdf8)' : 'rgba(148, 163, 184, 0.3)'}`,
+                  backgroundColor: isDetailsPinned ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
+                  color: isDetailsPinned ? 'var(--skipo-accent, #38bdf8)' : 'inherit',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill={isDetailsPinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="17" x2="12" y2="22" />
+                  <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                aria-label="Close details panel"
+                title="Close details panel"
+                onClick={() => {
+                  setIsDetailsPinned(false);
+                  setInspectedNodeId(null);
+                }}
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 5,
+                  border: '1px solid rgba(148, 163, 184, 0.3)',
+                  backgroundColor: 'transparent',
+                  color: 'inherit',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ fontSize: 10, opacity: 0.75, fontFamily: 'monospace' }}>
+              ID: {inspectedNode.id} • ({Math.round(inspectedNode.position.x)}, {Math.round(inspectedNode.position.y)})
+            </div>
+            {typeof (inspectedNode as any).data?.description === 'string' && (
+              <div style={{ fontSize: 11, opacity: 0.9 }}>{(inspectedNode as any).data.description}</div>
+            )}
+            {(inspectedNode.inputs?.length ?? 0) > 0 && (
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', opacity: 0.7, marginBottom: 3 }}>Inputs</div>
+                {inspectedNode.inputs!.map((sock) => {
+                  const tel = effectiveGetSocketTelemetry?.(inspectedNode, sock.id, false) as any;
+                  return (
+                    <div key={sock.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontFamily: 'monospace', padding: '2px 0' }}>
+                      <span>{sock.label || sock.id}</span>
+                      <span style={{ opacity: 0.8 }}>
+                        {sock.dataType || 'ANY'}{tel?.value !== undefined ? ` = ${typeof tel.value === 'object' ? JSON.stringify(tel.value) : String(tel.value)}` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {(inspectedNode.outputs?.length ?? 0) > 0 && (
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', opacity: 0.7, marginBottom: 3 }}>Outputs</div>
+                {inspectedNode.outputs!.map((sock) => {
+                  const tel = effectiveGetSocketTelemetry?.(inspectedNode, sock.id, true) as any;
+                  return (
+                    <div key={sock.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontFamily: 'monospace', padding: '2px 0' }}>
+                      <span>{sock.label || sock.id}</span>
+                      <span style={{ opacity: 0.8 }}>
+                        {sock.dataType || 'ANY'}{tel?.value !== undefined ? ` = ${typeof tel.value === 'object' ? JSON.stringify(tel.value) : String(tel.value)}` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {renderNodeDetails?.(inspectedNode)}
+          </div>
+        </aside>
       )}
       {predictive.isActive && predictive.selectedNodesWithGhosts.size > 0 && (
         <div

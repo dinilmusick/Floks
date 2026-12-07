@@ -47,4 +47,75 @@ export class GhostStore {private static instance=new GhostStore();ghostNodes:any
 export function inferGhostNodes(nodes:GraphNode[],defs:NodeDefinition[],options:{scenarioCount:number}){return defs.slice(0,Math.max(1,options.scenarioCount)).map((d,i)=>({id:'ghost-'+d.type+'-'+i,nodeType:d.type,label:d.label,position:{x:(nodes[0]?.position?.x??0)+(i+1)*220,y:nodes[0]?.position?.y??0},size:{width:150,height:100},inputs:d.inputs??[],outputs:d.outputs??[],sourceNodeId:nodes[0]?.id??'',socketMappings:[]}))}
 export function resolveGhostLayout(ghosts:any[],_nodes:GraphNode[],_defs:NodeDefinition[]){return ghosts}
 export function buildGhostTraces(_ghosts:any[],_nodes:GraphNode[]){return[]}
-export function computePredictiveGraph(nodes:SpaceNode[],_connections:NodeConnection[],scenarioIndex=0){const ghostNodes:any[]=nodes.slice(0,1).map((n:any)=>({id:'predictive-'+n.id+'-'+scenarioIndex,nodeType:n.type,label:n.label??n.name??n.type,prototypeNode:n,worldPosition:[(n.position?.x??n.position?.[0]??0)+220,0,(n.position?.y??n.position?.[2]??0)],inputs:n.inputs??[],outputs:n.outputs??[],socketMappings:[]}));return{ghostNodes,traces:[],selectedNodesWithGhosts:new Map<string,any[]>(nodes.slice(0,1).map((n:any)=>[n.id,ghostNodes]))}}
+const PREDICTIVE_TRACE_COLORS:Record<string,string>={AUDIO_STEREO:'#00ffff',AUDIO_MONO:'#38bdf8',AUDIO_PACKET:'#818cf8',TRIGGER:'#eab308',MIDI_STREAM:'#ec4899',MIDI_PACKET:'#f43f5e',CURVE_STREAM:'#10b981',CURVE_PACKET:'#34d399',COMPONENT:'#a855f7',STRING:'#ff00ff',NUMBER:'#22c55e',BOOLEAN:'#ef4444',OBJECT:'#1d4ed8',ARRAY:'#14b8a6',DEFAULT:'#38bdf8'};
+export function computePredictiveGraph(nodes:SpaceNode[],connections:NodeConnection[]=[],scenarioIndex=0,availableNodeTypes?:NodeDefinition[]){
+  const ghostNodes:PredictiveGhostNode[]=[];
+  const traces:PredictiveTrace[]=[];
+  const selectedNodesWithGhosts=new Map<string,PredictiveGhostNode[]>();
+  if(!nodes||nodes.length===0)return{ghostNodes,traces,selectedNodesWithGhosts};
+  const outgoingCount=new Map<string,number>();
+  const incomingCount=new Map<string,number>();
+  for(const c of connections as any[]){
+    const fn=c.fromNodeId??c.source??'',tn=c.toNodeId??c.target??'';
+    const fs=c.fromSocketId||c.fromPort||c.sourceSocket||'',ts=c.toSocketId||c.toPort||c.targetSocket||'';
+    if(fn)outgoingCount.set(`${fn}:${fs}`,(outgoingCount.get(`${fn}:${fs}`)||0)+1);
+    if(tn)incomingCount.set(`${tn}:${ts}`,(incomingCount.get(`${tn}:${ts}`)||0)+1);
+  }
+  const candidateDefs:NodeDefinition[]=(availableNodeTypes&&availableNodeTypes.length>0)?availableNodeTypes:ConnectionRuleStore.listNodeTypes();
+  for(const parent of nodes as any[]){
+    const parentGhosts:PredictiveGhostNode[]=[];
+    const rawPos=parent.position;
+    const is2D=!Array.isArray(rawPos);
+    const px=is2D?Number(rawPos?.x??0):Number(rawPos?.[0]??0);
+    const pz=is2D?Number(rawPos?.y??0):Number(rawPos?.[2]??rawPos?.[1]??0);
+    const hGap=is2D?220:5.0,vGap=is2D?120:2.6;
+    const inputs=(parent.inputs??[]).map((s:any)=>({id:s.socketId??s.id,label:s.label??s.id,dataType:String(s.dataType??s.signalType??'ANY').toUpperCase(),connectivity:s.connectivity??'single'}));
+    const outputs=(parent.outputs??[]).map((s:any)=>({id:s.socketId??s.id,label:s.label??s.id,dataType:String(s.dataType??s.signalType??'ANY').toUpperCase(),connectivity:s.connectivity??'single'}));
+    const leftSpecs:Array<{socket:any;def:NodeDefinition;matchSock:any;candIndex:number;total:number}>=[];
+    const rightSpecs:Array<{socket:any;def:NodeDefinition;matchSock:any;candIndex:number;total:number}>=[];
+    for(const inp of inputs){
+      if(inp.connectivity!=='multi'&&(incomingCount.get(`${parent.id}:${inp.id}`)||0)>0)continue;
+      const matches:Array<{def:NodeDefinition;sock:any}>=[];
+      for(const def of candidateDefs){
+        if(def.type===parent.type&&candidateDefs.length>1)continue;
+        const m=(def.outputs??[]).find((o:any)=>ConnectionRuleStore.canConnect({handleCategory:'DATA',dataType:String(o.dataType||'ANY').toUpperCase(),direction:'OUTPUT'},{handleCategory:'DATA',dataType:inp.dataType,direction:'INPUT'}));
+        if(m)matches.push({def,sock:m});
+      }
+      if(matches.length===0)continue;
+      const idx=Math.abs(scenarioIndex)%matches.length;
+      leftSpecs.push({socket:inp,def:matches[idx]!.def,matchSock:matches[idx]!.sock,candIndex:idx,total:matches.length});
+    }
+    for(const out of outputs){
+      if(out.connectivity!=='multi'&&(outgoingCount.get(`${parent.id}:${out.id}`)||0)>0)continue;
+      const matches:Array<{def:NodeDefinition;sock:any}>=[];
+      for(const def of candidateDefs){
+        if(def.type===parent.type&&candidateDefs.length>1)continue;
+        const m=(def.inputs??[]).find((i:any)=>ConnectionRuleStore.canConnect({handleCategory:'DATA',dataType:out.dataType,direction:'OUTPUT'},{handleCategory:'DATA',dataType:String(i.dataType||'ANY').toUpperCase(),direction:'INPUT'}));
+        if(m)matches.push({def,sock:m});
+      }
+      if(matches.length===0)continue;
+      const idx=Math.abs(scenarioIndex)%matches.length;
+      rightSpecs.push({socket:out,def:matches[idx]!.def,matchSock:matches[idx]!.sock,candIndex:idx,total:matches.length});
+    }
+    leftSpecs.forEach((spec,i)=>{
+      const yOff=(i-(leftSpecs.length-1)/2)*vGap;
+      const gx=px-hGap,gy=pz+yOff;
+      const ghostId=`ghost-${parent.id}-in-${spec.socket.id}-${spec.candIndex}`;
+      const proto:GraphNode={id:ghostId,type:spec.def.type,label:spec.def.label||spec.def.type,position:{x:gx,y:gy},inputs:(spec.def.inputs??[]).map((p:any)=>({id:p.id,label:p.label||p.name||p.id,type:'input',dataType:p.dataType})),outputs:(spec.def.outputs??[]).map((p:any)=>({id:p.id,label:p.label||p.name||p.id,type:'output',dataType:p.dataType})),data:(spec.def as any).metadata?{...(spec.def as any).metadata}:{}};
+      const ghost:PredictiveGhostNode={id:ghostId,parentNodeId:parent.id,parentSocketId:spec.socket.id,parentSocketPolarity:'input',parentSocketSignalType:spec.socket.dataType,parentSocketLabel:spec.socket.label,label:spec.def.label||spec.def.type,description:spec.def.description||'',category:spec.def.category||'node',matchingSocketId:spec.matchSock.id,matchingSocketIndex:0,spawnType:spec.def.type,nodeType:spec.def.type,worldPosition:[gx,0,gy],candidateIndex:spec.candIndex,totalCandidates:spec.total,prototypeNode:proto,inputs:proto.inputs,outputs:proto.outputs,socketMappings:[]};
+      parentGhosts.push(ghost);ghostNodes.push(ghost);
+      traces.push({id:`ptrace-${ghostId}->${parent.id}:${spec.socket.id}`,ghostNodeId:ghostId,sourceNodeId:ghostId,sourceHandleId:spec.matchSock.id,targetNodeId:parent.id,targetHandleId:spec.socket.id,wireType:spec.socket.dataType,isFromGhostToParent:true,color:PREDICTIVE_TRACE_COLORS[spec.socket.dataType]||PREDICTIVE_TRACE_COLORS.DEFAULT});
+    });
+    rightSpecs.forEach((spec,i)=>{
+      const yOff=(i-(rightSpecs.length-1)/2)*vGap;
+      const gx=px+hGap,gy=pz+yOff;
+      const ghostId=`ghost-${parent.id}-out-${spec.socket.id}-${spec.candIndex}`;
+      const proto:GraphNode={id:ghostId,type:spec.def.type,label:spec.def.label||spec.def.type,position:{x:gx,y:gy},inputs:(spec.def.inputs??[]).map((p:any)=>({id:p.id,label:p.label||p.name||p.id,type:'input',dataType:p.dataType})),outputs:(spec.def.outputs??[]).map((p:any)=>({id:p.id,label:p.label||p.name||p.id,type:'output',dataType:p.dataType})),data:(spec.def as any).metadata?{...(spec.def as any).metadata}:{}};
+      const ghost:PredictiveGhostNode={id:ghostId,parentNodeId:parent.id,parentSocketId:spec.socket.id,parentSocketPolarity:'output',parentSocketSignalType:spec.socket.dataType,parentSocketLabel:spec.socket.label,label:spec.def.label||spec.def.type,description:spec.def.description||'',category:spec.def.category||'node',matchingSocketId:spec.matchSock.id,matchingSocketIndex:0,spawnType:spec.def.type,nodeType:spec.def.type,worldPosition:[gx,0,gy],candidateIndex:spec.candIndex,totalCandidates:spec.total,prototypeNode:proto,inputs:proto.inputs,outputs:proto.outputs,socketMappings:[]};
+      parentGhosts.push(ghost);ghostNodes.push(ghost);
+      traces.push({id:`ptrace-${parent.id}:${spec.socket.id}->${ghostId}`,ghostNodeId:ghostId,sourceNodeId:parent.id,sourceHandleId:spec.socket.id,targetNodeId:ghostId,targetHandleId:spec.matchSock.id,wireType:spec.socket.dataType,isFromGhostToParent:false,color:PREDICTIVE_TRACE_COLORS[spec.socket.dataType]||PREDICTIVE_TRACE_COLORS.DEFAULT});
+    });
+    if(parentGhosts.length>0)selectedNodesWithGhosts.set(parent.id,parentGhosts);
+  }
+  return{ghostNodes,traces,selectedNodesWithGhosts};
+}
