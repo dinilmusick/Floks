@@ -78,17 +78,34 @@ export function NodeSearchPalette({
     onClose
   });
 
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+  const clampedLeft = typeof window !== 'undefined'
+    ? Math.max(165, Math.min(window.innerWidth - 165, x))
+    : x;
+  const clampedTop = typeof window !== 'undefined'
+    ? Math.max(12, Math.min(window.innerHeight - 340, y))
+    : y;
+
   return (
     <div
-      style={{
-        position: 'absolute', left: x, top: y, transform: 'translate(-50%, 0)',
-        width: '310px', maxHeight: '430px', backgroundColor: 'var(--skipo-surface)',
+      style={isCompactViewport ? {
+        position: 'fixed', left: 12, right: 12, bottom: 'max(12px, env(safe-area-inset-bottom))',
+        maxHeight: '72dvh', backgroundColor: 'var(--skipo-surface)',
+        border: 'var(--skipo-border)', borderRadius: '12px',
+        boxShadow: 'var(--skipo-shadow)', color: 'var(--skipo-text)', zIndex: 85,
+        display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'var(--skipo-font)',
+        touchAction: 'manipulation'
+      } : {
+        position: 'absolute', left: clampedLeft, top: clampedTop, transform: 'translate(-50%, 0)',
+        width: 'min(310px, calc(100vw - 24px))', maxHeight: 'min(430px, 78vh)', backgroundColor: 'var(--skipo-surface)',
         border: 'var(--skipo-border)', borderRadius: 'var(--skipo-radius)',
         boxShadow: 'var(--skipo-shadow)', color: 'var(--skipo-text)', zIndex: 70,
-        display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'var(--skipo-font)'
+        display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'var(--skipo-font)',
+        touchAction: 'manipulation'
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <div style={{ padding: '10px 12px', borderBottom: 'var(--skipo-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'var(--skipo-matte-bg)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -121,7 +138,8 @@ export function NodeSearchPalette({
                     onClick={() => { onSpawnNode(node.type); onClose(); }}
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      padding: '7px 10px', borderRadius: 'var(--skipo-radius-sm)', cursor: 'pointer',
+                      padding: isCompactViewport ? '10px 12px' : '7px 10px', minHeight: isCompactViewport ? '44px' : undefined,
+                      borderRadius: 'var(--skipo-radius-sm)', cursor: 'pointer',
                       backgroundColor: isHighlighted ? 'var(--skipo-surface-hover)' : 'transparent',
                       border: isHighlighted ? 'var(--skipo-border)' : '1px solid transparent',
                       marginBottom: '2px'
