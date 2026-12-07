@@ -108,7 +108,9 @@ export interface WorkspaceStorageService {
   listStorageConnections?: (userId: string) => Promise<WorkspaceStorageOption[]>;
   testBackblazeCredentials?: (input: BackblazeCredentialInput) => Promise<BackblazeCredentialTestResult>;
   createBackblazeConnection?: (userId: string, input: BackblazeCredentialInput & { bucketName: string }) => Promise<BackblazeAccount>;
-  connectGoogleDrive?: (userId: string) => Promise<WorkspaceStorageOption | void>;
+  connectGoogleDrive?: (userId: string, options?: { mode?: 'create' | 'reconnect'; workspaceId?: string }) => Promise<WorkspaceStorageOption | void>;
+  testGoogleDriveConnection?: (userId: string, connectionId: string) => Promise<{ ok: boolean; error?: string; code?: string; email?: string }>;
+  testBackblazeConnection?: (userId: string, connectionId: string) => Promise<{ ok: boolean; error?: string; code?: string }>;
   listGoogleDriveFolders?: (connectionId: string, parentFolderId?: string, userId?: string) => Promise<GoogleDriveFolder[]>;
   createGoogleDriveFolder?: (connectionId: string, name: string, parentFolderId?: string, userId?: string) => Promise<GoogleDriveFolder>;
   renameGoogleDriveFolder?: (connectionId: string, folderId: string, newName: string, userId?: string) => Promise<GoogleDriveFolder>;
@@ -322,9 +324,25 @@ export function createKloksWorkspaceStorageService(
         provider: String(connection.provider || 'backblaze_b2'),
       };
     },
-    connectGoogleDrive: async (userId: string) => {
+    connectGoogleDrive: async (userId: string, options?: { mode?: 'create' | 'reconnect'; workspaceId?: string }) => {
       if (typeof window === 'undefined') {
         throw new Error('Google Drive authorization can only start in a browser.');
+      }
+      const mode = options?.mode === 'reconnect' ? 'reconnect' : 'create';
+      try {
+        if (mode === 'reconnect') {
+          window.sessionStorage.setItem('ultrst:googleDriveOAuthMode', 'reconnect');
+          if (options?.workspaceId) {
+            window.sessionStorage.setItem('ultrst:googleDriveOAuthWorkspaceId', options.workspaceId);
+          } else {
+            window.sessionStorage.removeItem('ultrst:googleDriveOAuthWorkspaceId');
+          }
+        } else {
+          window.sessionStorage.removeItem('ultrst:googleDriveOAuthMode');
+          window.sessionStorage.removeItem('ultrst:googleDriveOAuthWorkspaceId');
+        }
+      } catch {
+        // Ignore restricted sessionStorage environments; query parameters still carry reconnect mode.
       }
       const currentUrl = new URL(window.location.href);
       currentUrl.hash = '';
@@ -332,6 +350,14 @@ export function createKloksWorkspaceStorageService(
       currentUrl.searchParams.delete('googleDriveError');
       currentUrl.searchParams.delete('googleDriveConnectionId');
       currentUrl.searchParams.delete('googleDriveErrorCode');
+      currentUrl.searchParams.delete('googleDriveMode');
+      currentUrl.searchParams.delete('googleDriveWorkspaceId');
+      if (mode === 'reconnect') {
+        currentUrl.searchParams.set('googleDriveMode', 'reconnect');
+        if (options?.workspaceId) {
+          currentUrl.searchParams.set('googleDriveWorkspaceId', options.workspaceId);
+        }
+      }
       const result = await invoker.invoke('kloks.backend.storage', 'createGoogleDriveAuthorizationRequest', {
         userId,
         returnTo: currentUrl.toString(),
@@ -347,6 +373,58 @@ export function createKloksWorkspaceStorageService(
         throw new Error('Kloks returned an unsafe Google Drive authorization destination.');
       }
       window.location.assign(parsed.toString());
+    },
+    testGoogleDriveConnection: async (userId: string, connectionId: string) => {
+      try {
+        const result = await invoker.invoke('kloks.backend.storage', 'testGoogleDriveConnection', {
+          userId,
+          connectionId,
+        }) as { success?: unknown; ok?: unknown; error?: unknown; code?: unknown; email?: unknown };
+        if (result && (result.success === false || result.ok === false)) {
+          const code = typeof result.code === 'string' ? result.code : undefined;
+          const message = typeof result.error === 'string' && result.error.trim()
+            ? result.error
+            : describeGoogleDriveError({ code });
+          return { ok: false, error: message, ...(code ? { code } : {}) };
+        }
+        return {
+          ok: true,
+          ...(typeof result?.email === 'string' ? { email: result.email } : {}),
+        };
+      } catch (reason) {
+        const msg = reason instanceof Error ? reason.message : '';
+        if (/not available|unsupported|unknown operation/i.test(msg)) {
+          try {
+            const identity = await invoker.invoke('kloks.backend.storage', 'getGoogleDriveAccountIdentity', {
+              userId,
+              connectionId,
+            }) as { accountId?: unknown; email?: unknown };
+            if (typeof identity?.accountId === 'string' && identity.accountId) {
+              return { ok: true, ...(typeof identity.email === 'string' ? { email: identity.email } : {}) };
+            }
+          } catch (fallbackReason) {
+            const code = typeof (fallbackReason as any)?.code === 'string' ? (fallbackReason as any).code : undefined;
+            return { ok: false, error: describeGoogleDriveError(fallbackReason), ...(code ? { code } : {}) };
+          }
+        }
+        const code = typeof (reason as any)?.code === 'string' ? (reason as any).code : undefined;
+        return { ok: false, error: describeGoogleDriveError(reason), ...(code ? { code } : {}) };
+      }
+    },
+    testBackblazeConnection: async (userId: string, connectionId: string) => {
+      try {
+        await invoker.invoke('kloks.backend.storage', 'listBackblazeConnectionBuckets', {
+          userId,
+          connectionId,
+        });
+        return { ok: true };
+      } catch (reason) {
+        const code = typeof (reason as any)?.code === 'string' ? (reason as any).code : undefined;
+        const message = reason instanceof Error && reason.message
+          ? reason.message
+          : 'Backblaze B2 connection check failed. Reconnect your Backblaze account.';
+        return { ok: false, error: message, ...(code ? { code } : {}) };
+      }
     },
     listGoogleDriveFolders: async (connectionId: string, parentFolderId?: string, userId = '') => {
       const result = await invoker.invoke('kloks.backend.storage', 'listGoogleDriveFolders', {
