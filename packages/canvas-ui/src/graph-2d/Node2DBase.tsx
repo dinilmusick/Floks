@@ -50,12 +50,15 @@ export interface Node2DBaseProps {
   extraHeaderBadge?: React.ReactNode;
   children?: React.ReactNode;
   onNodeMouseDown?: (e: React.MouseEvent) => void;
+  onNodePointerDown?: (e: React.PointerEvent) => void;
   onNodeDoubleClick?: (e: React.MouseEvent) => void;
   onNodeMouseEnter?: () => void;
   onNodeMouseLeave?: () => void;
   onSocketHover?: (info: { nodeId: string; socket: NodeSocketDescriptor; screenX: number; screenY: number } | null) => void;
   onSocketMouseDown?: (nodeId: string, socket: NodeSocketDescriptor, e: React.MouseEvent) => void;
   onSocketMouseUp?: (nodeId: string, socket: NodeSocketDescriptor, e: React.MouseEvent) => void;
+  onSocketPointerDown?: (nodeId: string, socket: NodeSocketDescriptor, e: React.PointerEvent) => void;
+  onSocketPointerUp?: (nodeId: string, socket: NodeSocketDescriptor, e: React.PointerEvent) => void;
 }
 
 export const renderSpriteIcon = (iconName: string, color: string, className = 'w-4 h-4 shrink-0') => {
@@ -104,32 +107,54 @@ export const Node2DBase: React.FC<Node2DBaseProps> = ({
   isHovered,
   children,
   onNodeMouseDown,
+  onNodePointerDown,
   onNodeDoubleClick,
   onNodeMouseEnter,
   onNodeMouseLeave,
   onSocketHover,
   onSocketMouseDown,
   onSocketMouseUp,
+  onSocketPointerDown,
+  onSocketPointerUp,
 }) => {
   const totalRows = Math.max(sockets.inputs.length, sockets.outputs.length, 1);
   const cardHeight = Math.max(70, 36 + totalRows * SOCKET_ROW_HEIGHT);
+  const lastTapRef = React.useRef<{ time: number; x: number; y: number } | null>(null);
 
   const nodeInspectionText = `NODE: ${node.name || sprite.spriteName || node.type} (${(node.type || 'NODE').toUpperCase()})`;
 
   return (
     <div
       id={`floks-node-2d-${node.id}`}
-
+      data-floks-node-2d-id={node.id}
       data-skipo-tip={nodeInspectionText}
       title={nodeInspectionText}
       onMouseEnter={onNodeMouseEnter}
       onMouseLeave={onNodeMouseLeave}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          if (onNodePointerDown) {
+            onNodePointerDown(e);
+          } else {
+            onNodeMouseDown?.(e as unknown as React.MouseEvent);
+          }
+          const now = Date.now();
+          const prev = lastTapRef.current;
+          if (prev && now - prev.time < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 28) {
+            lastTapRef.current = null;
+            onNodeDoubleClick?.(e as unknown as React.MouseEvent);
+          } else {
+            lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+          }
+        }
+      }}
       onMouseDown={onNodeMouseDown}
       onDoubleClick={onNodeDoubleClick}
       style={{
         transform: `translate(${screenPos.x}px, ${screenPos.y}px) translate(-50%, -50%) scale(${zoom})`,
         width: NODE_CARD_WIDTH,
         minHeight: cardHeight,
+        touchAction: 'none',
         boxShadow: isSelected
           ? `0 0 0 2px #38bdf8, 4px 4px 0px #000000, 0 0 16px ${sprite.glowColor}`
           : `4px 4px 0px #000000, 0 0 10px ${isHovered ? sprite.glowColor : 'rgba(0,0,0,0.5)'}`,
@@ -167,6 +192,8 @@ export const Node2DBase: React.FC<Node2DBaseProps> = ({
                   onHover={(info) => onSocketHover?.(info)}
                   onMouseDown={(nodeId, sock, e) => onSocketMouseDown?.(nodeId, sock, e)}
                   onMouseUp={(nodeId, sock, e) => onSocketMouseUp?.(nodeId, sock, e)}
+                  onPointerDown={onSocketPointerDown}
+                  onPointerUp={onSocketPointerUp}
                 />
               ) : (
                 <div />
@@ -180,6 +207,8 @@ export const Node2DBase: React.FC<Node2DBaseProps> = ({
                   onHover={(info) => onSocketHover?.(info)}
                   onMouseDown={(nodeId, sock, e) => onSocketMouseDown?.(nodeId, sock, e)}
                   onMouseUp={(nodeId, sock, e) => onSocketMouseUp?.(nodeId, sock, e)}
+                  onPointerDown={onSocketPointerDown}
+                  onPointerUp={onSocketPointerUp}
                 />
               ) : (
                 <div />
