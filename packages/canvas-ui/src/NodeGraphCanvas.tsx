@@ -130,70 +130,21 @@ export function NodeGraphCanvas({
     onSelectionChange?.(new Set());
   }, [selectedNodeIds, nodes, edges, onNodesChange, onEdgesChange, onSelectionChange]);
 
-  const openSpawnMenuAtCenter = useCallback(() => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    const screenX = rect ? rect.width / 2 : 250;
-    const screenY = rect ? rect.height / 2 : 200;
-    const graphX = (screenX - viewport.panX) / viewport.zoom;
-    const graphY = (screenY - viewport.panY) / viewport.zoom;
-    setContextMenu(null);
-    setPickerState(null);
-    setSpawnMenuState({ x: screenX, y: screenY, graphX, graphY });
-  }, [viewport]);
+  const handleDeleteNode = useCallback((nodeId: string) => {
+    if (!onNodesChange) return;
+    onNodesChange(nodes.filter(n => n.id !== nodeId));
+    onEdgesChange?.(edges.filter(ed => ed.source !== nodeId && ed.target !== nodeId));
+    if (selectedNodeIds.has(nodeId)) {
+      const next = new Set(selectedNodeIds);
+      next.delete(nodeId);
+      onSelectionChange?.(next);
+    }
+  }, [nodes, edges, selectedNodeIds, onNodesChange, onEdgesChange, onSelectionChange]);
 
-  const zoomByStep = useCallback((factor: number) => {
-    if (!onViewportChange) return;
-    const rect = containerRef.current?.getBoundingClientRect();
-    const cx = rect ? rect.width / 2 : 200;
-    const cy = rect ? rect.height / 2 : 200;
-    const nextZoom = Math.max(minZoom, Math.min(maxZoom, Number((viewport.zoom * factor).toFixed(3))));
-    const graphX = (cx - viewport.panX) / viewport.zoom;
-    const graphY = (cy - viewport.panY) / viewport.zoom;
-    onViewportChange({
-      zoom: nextZoom,
-      panX: cx - graphX * nextZoom,
-      panY: cy - graphY * nextZoom,
-    });
-  }, [minZoom, maxZoom, viewport, onViewportChange]);
-
-  const fitView = useCallback(() => {
-    if (!onViewportChange) return;
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) {
-      onViewportChange({ zoom: 1, panX: 0, panY: 0 });
-      return;
-    }
-    if (nodes.length === 0) {
-      onViewportChange({ zoom: 1, panX: Math.round(rect.width / 2), panY: Math.round(rect.height / 2) });
-      return;
-    }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const node of nodes) {
-      const w = node.width ?? 130;
-      const h = node.height ?? 130;
-      minX = Math.min(minX, node.position.x);
-      minY = Math.min(minY, node.position.y);
-      maxX = Math.max(maxX, node.position.x + w);
-      maxY = Math.max(maxY, node.position.y + h);
-    }
-    const pad = 48;
-    const contentW = Math.max(1, maxX - minX);
-    const contentH = Math.max(1, maxY - minY);
-    const fitZoom = Math.max(
-      minZoom,
-      Math.min(maxZoom, Math.min((rect.width - pad * 2) / contentW, (rect.height - pad * 2) / contentH, 1.25)),
-    );
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    onViewportChange({
-      zoom: Number(fitZoom.toFixed(3)),
-      panX: Math.round(rect.width / 2 - centerX * fitZoom),
-      panY: Math.round(rect.height / 2 - centerY * fitZoom),
-    });
-  }, [nodes, minZoom, maxZoom, onViewportChange]);
+  const handleDeleteEdge = useCallback((edgeId: string) => {
+    if (!onEdgesChange) return;
+    onEdgesChange(edges.filter(ed => ed.id !== edgeId));
+  }, [edges, onEdgesChange]);
 
   // Keyboard Shortcuts: N (Spawn Menu), Cmd+A (Select All), Delete / Backspace (Delete Selected), Escape
   useEffect(() => {
@@ -747,35 +698,21 @@ export function NodeGraphCanvas({
 
   const nodesData = nodes.reduce((acc, node) => {
     const p = canvasToScreen(node.position.x, node.position.y, viewport);
+    const rawWidth = node.width ?? 130;
+    const rawHeight = node.height ?? 130;
     acc[node.id] = {
       x: p.x,
       y: p.y,
-      width: (node.width ?? 150) * viewport.zoom,
-      height: (node.height ?? 100) * viewport.zoom,
+      rawWidth,
+      rawHeight,
+      width: rawWidth * viewport.zoom,
+      height: rawHeight * viewport.zoom,
       inputs: node.inputs || [],
       outputs: node.outputs || [],
       zoom: viewport.zoom
     };
     return acc;
   }, {} as Record<string, any>);
-
-  const controlBtnStyle: React.CSSProperties = {
-    minWidth: 36,
-    height: 36,
-    padding: '0 10px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid var(--skipo-border, #334155)',
-    backgroundColor: 'var(--skipo-surface, rgba(24, 26, 31, 0.92))',
-    color: 'var(--skipo-text, #f8fafc)',
-    fontSize: 12,
-    fontWeight: 700,
-    fontFamily: 'var(--skipo-font-mono, monospace)',
-    borderRadius: 6,
-    cursor: 'pointer',
-    touchAction: 'manipulation',
-  };
 
   return (
     <div
@@ -799,7 +736,12 @@ export function NodeGraphCanvas({
       onMouseUp={handleMouseUp}
       onContextMenu={handleContextMenu}
     >
-      <WireRenderer edges={edges} nodesData={nodesData} connecting={connecting ? { startX: connecting.startX, startY: connecting.startY, endX: connecting.endX, endY: connecting.endY } : null} />
+      <WireRenderer
+        edges={edges}
+        nodesData={nodesData}
+        onDeleteEdge={onEdgesChange ? handleDeleteEdge : undefined}
+        connecting={connecting ? { startX: connecting.startX, startY: connecting.startY, endX: connecting.endX, endY: connecting.endY } : null}
+      />
       <div style={{ position: 'absolute', top: 0, left: 0, transformOrigin: '0 0', transform: `translate(${viewport.panX}px, ${viewport.panY}px) scale(${viewport.zoom})` }}>
         {nodes.map(node => (
           <NodeCard
@@ -809,6 +751,7 @@ export function NodeGraphCanvas({
             onMouseDown={handleNodeMouseDown}
             onPointerDown={handleNodePointerDown}
             onDoubleClick={onNodeDoubleClick}
+            onDelete={onNodesChange ? handleDeleteNode : undefined}
             onSocketMouseDown={handleSocketMouseDown}
             onSocketMouseUp={handleSocketMouseUp}
             onSocketPointerDown={handleSocketPointerDown}
@@ -821,56 +764,6 @@ export function NodeGraphCanvas({
       {boxSelection && (
         <div style={{ position: 'absolute', left: Math.min(boxSelection.startX, boxSelection.endX), top: Math.min(boxSelection.startY, boxSelection.endY), width: Math.abs(boxSelection.endX - boxSelection.startX), height: Math.abs(boxSelection.endY - boxSelection.startY), backgroundColor: 'rgba(97, 175, 239, 0.18)', border: '1px solid var(--skipo-accent, #61afef)', pointerEvents: 'none' }} />
       )}
-
-      {/* Touch & Mobile Graph Controls (Zoom, Fit, Add Node, Delete Selected) */}
-      <div
-        aria-label="Graph canvas controls"
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          position: 'absolute',
-          right: 12,
-          bottom: 'max(12px, env(safe-area-inset-bottom))',
-          zIndex: 48,
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'flex-end',
-          gap: 6,
-          maxWidth: 'calc(100% - 24px)',
-          pointerEvents: 'auto',
-        }}
-      >
-        {onNodesChange && (
-          <button
-            type="button"
-            aria-label="Add node"
-            onClick={openSpawnMenuAtCenter}
-            style={{ ...controlBtnStyle, borderColor: 'var(--skipo-accent, #61afef)', color: 'var(--skipo-accent, #61afef)' }}
-          >
-            + Node
-          </button>
-        )}
-        {selectedNodeIds.size > 0 && onNodesChange && (
-          <button
-            type="button"
-            aria-label="Delete selected nodes"
-            onClick={deleteSelectedNodes}
-            style={{ ...controlBtnStyle, borderColor: 'rgba(239, 68, 68, 0.7)', color: '#fca5a5' }}
-          >
-            Delete ({selectedNodeIds.size})
-          </button>
-        )}
-        {onViewportChange && (
-          <>
-            <button type="button" aria-label="Zoom out" onClick={() => zoomByStep(0.8)} style={controlBtnStyle}>−</button>
-            <button type="button" aria-label="Fit graph to view" onClick={fitView} style={controlBtnStyle}>
-              {Math.round(viewport.zoom * 100)}%
-            </button>
-            <button type="button" aria-label="Zoom in" onClick={() => zoomByStep(1.25)} style={controlBtnStyle}>+</button>
-          </>
-        )}
-      </div>
 
       {pickerState && (
         <CompatibleNodePicker x={pickerState.x} y={pickerState.y} sourceHandle={pickerState.sourceHandle} availableNodeTypes={availableNodeTypes} onSelect={handlePickerSelect} onClose={() => setPickerState(null)} />
