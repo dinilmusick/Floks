@@ -60,16 +60,31 @@ export function CompatibleNodePicker({
     });
   };
 
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+  const clampedLeft = typeof window !== 'undefined'
+    ? Math.max(145, Math.min(window.innerWidth - 145, x))
+    : x;
+  const clampedTop = typeof window !== 'undefined'
+    ? Math.max(12, Math.min(window.innerHeight - 300, y))
+    : y;
+
   return (
     <div
-      style={{
-        position: 'absolute', left: x, top: y, transform: 'translate(-50%, 0)', width: '270px', maxHeight: '360px',
+      style={isCompactViewport ? {
+        position: 'fixed', left: 12, right: 12, bottom: 'max(12px, env(safe-area-inset-bottom))',
+        maxHeight: '70dvh',
+        backgroundColor: 'var(--skipo-surface)', border: 'var(--skipo-border)', borderRadius: '12px',
+        boxShadow: 'var(--skipo-shadow)', color: 'var(--skipo-text)', zIndex: 80, display: 'flex', flexDirection: 'column',
+        overflow: 'hidden', fontFamily: 'var(--skipo-font)', touchAction: 'manipulation'
+      } : {
+        position: 'absolute', left: clampedLeft, top: clampedTop, transform: 'translate(-50%, 0)', width: 'min(270px, calc(100vw - 24px))', maxHeight: 'min(360px, 75vh)',
         backgroundColor: 'var(--skipo-surface)', border: 'var(--skipo-border)', borderRadius: 'var(--skipo-radius)',
         boxShadow: 'var(--skipo-shadow)', color: 'var(--skipo-text)', zIndex: 50, display: 'flex', flexDirection: 'column',
-        overflow: 'hidden', fontFamily: 'var(--skipo-font)'
+        overflow: 'hidden', fontFamily: 'var(--skipo-font)', touchAction: 'manipulation'
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <div style={{ padding: '8px 12px', borderBottom: 'var(--skipo-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'var(--skipo-matte-bg)' }}>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -97,7 +112,7 @@ export function CompatibleNodePicker({
                 onClick={() => toggleSelect(node.type)}
                 onDoubleClick={() => handleQuickSelect(node.type)}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', borderRadius: 'var(--skipo-radius-sm)', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: '8px', padding: isCompactViewport ? '10px 10px' : '6px 8px', minHeight: isCompactViewport ? '42px' : undefined, borderRadius: 'var(--skipo-radius-sm)', cursor: 'pointer',
                   backgroundColor: isHighlighted ? 'var(--skipo-surface-hover)' : isSelected ? 'var(--skipo-matte-bg)' : 'transparent',
                   border: isHighlighted ? 'var(--skipo-border)' : '1px solid transparent', marginBottom: '2px', transition: 'background-color 0.1s ease'
                 }}
