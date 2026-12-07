@@ -48,6 +48,12 @@ export const Wire2D: React.FC<Wire2DProps> = ({
     <g
       id={`wire-2d-${wire.id}`}
       className="cursor-pointer group select-none"
+      style={{ touchAction: 'none' }}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          e.stopPropagation();
+        }
+      }}
       onClick={(e) => {
         e.stopPropagation();
         onSelect?.(wire.id);
@@ -65,12 +71,12 @@ export const Wire2D: React.FC<Wire2DProps> = ({
         />
       )}
 
-      {/* Invisible Expanded Hit Target for Smooth Clicking */}
+      {/* Invisible Expanded Hit Target for Smooth Clicking and Touch Tapping */}
       <path
         d={pathD}
         fill="none"
         stroke="transparent"
-        strokeWidth={16 * zoom}
+        strokeWidth={Math.max(24, 18 * zoom)}
       />
 
       {/* Main Vector Conduit Path */}
