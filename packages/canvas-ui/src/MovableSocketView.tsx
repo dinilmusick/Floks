@@ -15,6 +15,7 @@ export interface MovableSocketViewProps {
   onPointerDown?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onPointerUp?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onSocketNudgeChange?: (nodeId: string, socketId: string, nudge: { x: number; y: number }) => void;
+  signalTelemetryEnabled?: boolean;
   telemetry?: {
     audioMonoLevel?: number;
     audioStereoLevels?: { left: number; right: number };
@@ -90,6 +91,7 @@ export function MovableSocketView({
   onPointerDown,
   onPointerUp,
   onSocketNudgeChange,
+  signalTelemetryEnabled,
   telemetry
 }: MovableSocketViewProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -103,6 +105,15 @@ export function MovableSocketView({
   const beamPoints = isDisplaced ? getBeamPoints(nudge, 6, 1.5) : '';
   const readingText = formatSignalReading(telemetry);
   const typeTag = socket.dataType || socket.signalType || '';
+  const directionLabel = isRight ? 'Output' : 'Input';
+  const showInlineTelemetry = signalTelemetryEnabled ?? Boolean(telemetry);
+  const inlineTelemetryText = showInlineTelemetry
+    ? (telemetry?.gain?.formatted || (telemetry?.midi?.active ? `M${telemetry.midi.note}` : ''))
+    : '';
+  const inlineTelemetryColor = telemetry?.gain?.color ?? (telemetry?.midi?.active ? '#ec4899' : themeColor);
+  const socketDisplayName = socket.label || socket.id;
+  const inspectionLabel = `${directionLabel}: ${socketDisplayName}${typeTag ? ` (${typeTag})` : ''}${readingText ? ` [${readingText}]` : ''}${isDisplaced ? ` [Nudge: x:${nudge.x}, y:${nudge.y}]` : ''}`;
+  const inspectionDescription = `${socketDisplayName} — ${directionLabel} socket${typeTag ? ` (${typeTag})` : ''}${readingText ? ` • Live: ${readingText}` : ''}`;
 
   const handleGizmoPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
@@ -161,56 +172,16 @@ export function MovableSocketView({
         </svg>
       )}
 
-      {(socket.label || readingText) && (
-        <div
-          aria-label={`Live signal on ${socket.label}`}
-          style={{
-            position: 'absolute',
-            left: nudge.x + (isRight ? 12 : -12),
-            top: nudge.y,
-            transform: `translateY(-50%) ${isRight ? '' : 'translateX(-100%)'}`,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            whiteSpace: 'nowrap',
-            padding: '1px 5px',
-            borderRadius: 4,
-            background: 'rgba(10, 14, 23, 0.86)',
-            border: `1px solid ${telemetry?.gain?.color ?? (telemetry?.midi?.active ? '#ec4899' : themeColor)}`,
-            color: '#e2e8f0',
-            fontSize: 9,
-            fontFamily: 'monospace',
-            pointerEvents: 'none',
-            zIndex: 8,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.45)',
-          }}
-        >
-          {socket.label && <span style={{ fontWeight: 600 }}>{socket.label}</span>}
-          {typeTag && (
-            <span style={{ color: themeColor, opacity: 0.9, fontSize: 8 }}>
-              {typeTag}
-            </span>
-          )}
-          {readingText && (
-            <span
-              style={{
-                color: telemetry?.gain?.color ?? (telemetry?.midi?.active ? '#ec4899' : themeColor),
-                fontWeight: 700,
-                borderLeft: '1px solid rgba(148, 163, 184, 0.35)',
-                paddingLeft: 4,
-              }}
-            >
-              {readingText}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Socket Handle with expanded 36px touch hit target */}
+      {/* Socket Handle with expanded 36px touch hit target — zero permanent in-canvas label pill */}
       <div
         data-floks-socket-node={nodeId}
         data-floks-socket-id={socket.id}
         data-floks-socket-type={isRight ? 'output' : 'input'}
+        data-skipo-tip={inspectionLabel}
+        data-label={inspectionLabel}
+        data-description={inspectionDescription}
+        aria-label={inspectionLabel}
+        tabIndex={0}
         style={{
           position: 'absolute',
           left: nudge.x - 18,
@@ -224,7 +195,6 @@ export function MovableSocketView({
           touchAction: 'none',
           zIndex: 4,
         }}
-        title={`${socket.label} (${socket.type})`}
         onPointerDown={(e) => {
           if (e.pointerType === 'touch' || e.pointerType === 'pen') {
             e.stopPropagation();
@@ -248,22 +218,41 @@ export function MovableSocketView({
       >
         <div
           style={{
-            width: '12px',
-            height: '12px',
+            width: inlineTelemetryText ? '24px' : '12px',
+            height: inlineTelemetryText ? '24px' : '12px',
             borderRadius: '50%',
-            backgroundColor: themeColor,
-            border: '2px solid var(--skipo-surface, #222)',
-            boxShadow: isHovered ? `0 0 8px ${themeColor}` : '0 2px 4px rgba(0,0,0,0.5)',
+            backgroundColor: inlineTelemetryText ? 'rgba(15, 23, 42, 0.72)' : themeColor,
+            border: `2px solid ${inlineTelemetryText ? inlineTelemetryColor : 'var(--skipo-surface, #222)'}`,
+            boxShadow: isHovered ? `0 0 8px ${inlineTelemetryColor}` : '0 2px 4px rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
             pointerEvents: 'none',
-            transition: 'box-shadow 0.15s ease'
+            transition: 'box-shadow 0.15s ease',
           }}
-        />
+        >
+          {inlineTelemetryText && (
+            <span
+              style={{
+                color: inlineTelemetryColor,
+                fontSize: '7px',
+                fontWeight: 900,
+                fontFamily: 'monospace',
+                lineHeight: 1,
+                letterSpacing: '-0.04em',
+              }}
+            >
+              {inlineTelemetryText}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* 4-Way Move Gizmo to displace handle without moving node body */}
       {isHovered && (
         <div
-          title="Drag gizmo to move handle without moving node"
+          data-skipo-tip="Drag gizmo to move handle without moving node"
+          aria-label="Drag gizmo to move handle without moving node"
           style={{
             position: 'absolute',
             left: nudge.x + (isRight ? 10 : -22),
