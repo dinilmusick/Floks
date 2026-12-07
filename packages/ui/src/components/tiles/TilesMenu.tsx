@@ -25,6 +25,10 @@ export interface TilesMenuProps<T extends FrnlTileRecord = FrnlTileRecord> {
   onSelect: (tile: T) => void;
   onCreate?: () => void;
   renderTile?: (tile: T, selected: boolean) => React.ReactNode;
+  tileClassName?: string;
+  gridClassName?: string;
+  draggable?: boolean;
+  onReorder?: (tiles: T[]) => void;
 }
 
 export const tilesMenuDefinition = defineFrnlComponent({
@@ -49,12 +53,38 @@ export function TilesMenu<T extends FrnlTileRecord>({
   onSelect,
   onCreate,
   renderTile,
+  tileClassName,
+  gridClassName,
+  draggable = false,
+  onReorder,
 }: TilesMenuProps<T>) {
   const store = useFloksFrnlStore();
   const generated = useId().replace(/[:/]/g, '');
   const componentId = id ?? `tilesMenu.${generated}`;
   const [query, setQuery] = React.useState('');
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [draggedId, setDraggedId] = React.useState<string | null>(null);
+  const [dragOverId, setDragOverId] = React.useState<string | null>(null);
+  const canDrag = draggable && Boolean(onReorder) && !query.trim();
+  const handleDropOnTile = (targetId: string) => {
+    if (!canDrag || !draggedId || draggedId === targetId || !onReorder) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const sourceIndex = tiles.findIndex((item) => item.id === draggedId);
+    const targetIndex = tiles.findIndex((item) => item.id === targetId);
+    if (sourceIndex >= 0 && targetIndex >= 0 && sourceIndex !== targetIndex) {
+      const next = [...tiles];
+      const [moved] = next.splice(sourceIndex, 1);
+      if (moved) {
+        next.splice(targetIndex, 0, moved);
+        onReorder(next);
+      }
+    }
+    setDraggedId(null);
+    setDragOverId(null);
+  };
   const state = error ? 'error' : loading ? 'loading' : 'idle';
   const filtered = useMemo(() => {
     if (loading) return [];
@@ -111,14 +141,42 @@ export function TilesMenu<T extends FrnlTileRecord>({
       {error && <div className="mb-3 border border-red-500/70 bg-red-500/10 p-3 text-xs text-red-300">{error}</div>}
       {loading ? <div className="border border-dashed border-[var(--skipo-border-color)] p-8 text-center text-xs text-[var(--skipo-text-muted)]">LOADING...</div> :
         filtered.length === 0 ? <div className="border border-dashed border-[var(--skipo-border-color)] p-8 text-center text-xs text-[var(--skipo-text-muted)]">{emptyText}</div> :
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className={gridClassName ?? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'}>
           {filtered.map((tile) => {
             const selected = selectedId === tile.id;
+            const isDragged = draggedId === tile.id;
+            const isDragOver = dragOverId === tile.id && draggedId !== tile.id;
             return (
               <div
                 key={tile.id}
                 role="button"
                 tabIndex={0}
+                draggable={canDrag}
+                data-draggable-tile={canDrag ? 'true' : undefined}
+                onDragStart={(e) => {
+                  if (!canDrag) return;
+                  setDraggedId(tile.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  try { e.dataTransfer.setData('text/plain', tile.id); } catch {}
+                }}
+                onDragOver={(e) => {
+                  if (!canDrag || !draggedId || draggedId === tile.id) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverId !== tile.id) setDragOverId(tile.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === tile.id) setDragOverId(null);
+                }}
+                onDrop={(e) => {
+                  if (!canDrag) return;
+                  e.preventDefault();
+                  handleDropOnTile(tile.id);
+                }}
+                onDragEnd={() => {
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
                 onClick={() => frnl.events.select(tile.id)}
                 onKeyDown={(e) => {
                   if (e.target !== e.currentTarget) return;
@@ -127,7 +185,7 @@ export function TilesMenu<T extends FrnlTileRecord>({
                     frnl.events.select(tile.id);
                   }
                 }}
-                className={`text-left p-4 border-2 bg-[var(--skipo-surface)] transition-colors cursor-pointer ${selected ? 'border-[var(--skipo-accent)]' : 'border-[var(--skipo-border-color)] hover:border-[var(--skipo-accent)]'}`}
+                className={`${tileClassName ?? 'p-4'} text-left border-2 bg-[var(--skipo-surface)] transition-colors cursor-pointer min-w-0 ${isDragged ? 'opacity-60' : ''} ${isDragOver ? 'border-[var(--skipo-accent)] ring-1 ring-[var(--skipo-accent)]' : selected ? 'border-[var(--skipo-accent)]' : 'border-[var(--skipo-border-color)] hover:border-[var(--skipo-accent)]'}`}
               >
                 {renderTile ? renderTile(tile, selected) : <><div className="flex items-center gap-2 text-xs font-black uppercase">{tile.icon}{tile.title}</div><p className="mt-2 text-[11px] text-[var(--skipo-text-muted)]">{tile.description}</p>{tile.metadata && <div className="mt-2 text-[10px]">{tile.metadata}</div>}</>}
               </div>
