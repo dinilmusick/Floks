@@ -27,6 +27,11 @@ export interface MovableSocketTelemetry {
   trigger?: { active: boolean; intensity: number };
   osc?: { active: boolean; value: number; phase: number };
   gain?: { db: number; formatted: string; color: string };
+  signalType?: string;
+  value?: unknown;
+  formatted?: string;
+  active?: boolean;
+  color?: string;
 }
 
 function renderNodeEmblem(type: string) {
