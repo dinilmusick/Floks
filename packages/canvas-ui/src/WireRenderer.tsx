@@ -3,7 +3,7 @@ import type { GraphEdge, NodeGraphConfig } from '@floks/contracts';
 
 interface WireRendererProps {
   edges: GraphEdge[];
-  nodesData: Record<string, { x: number; y: number; width: number; height: number; inputs: any[]; outputs: any[] }>;
+  nodesData: Record<string, { x: number; y: number; width: number; height: number; rawWidth?: number; rawHeight?: number; zoom?: number; inputs: any[]; outputs: any[] }>;
   config?: NodeGraphConfig;
   onDeleteEdge?: (edgeId: string) => void;
   connecting?: {
@@ -19,21 +19,28 @@ export function WireRenderer({ edges, nodesData, config: _config, onDeleteEdge, 
   const getSocketPosition = (nodeId: string, socketId: string, type: 'input' | 'output') => {
     const node = nodesData[nodeId];
     if (!node) return { x: 0, y: 0 };
-    
-    // Simplistic socket position calculation for now
+
+    const zoom = node.zoom ?? 1;
+    const rawWidth = node.rawWidth ?? (node.width ? node.width / zoom : 130);
+    const rawHeight = node.rawHeight ?? (node.height ? node.height / zoom : 130);
     const sockets = type === 'input' ? node.inputs : node.outputs;
     const socket = sockets?.find(s => s.id === socketId);
-    const socketIndex = sockets && socket ? sockets.indexOf(socket) : 0;
-      
-    let x = type === 'input' ? node.x : node.x + (node.width ?? 150);
-    let y = node.y + 40 + (Math.max(0, socketIndex) * 24);
-    
+    const foundIndex = sockets && socket ? sockets.indexOf(socket) : 0;
+    const socketIndex = Math.max(0, foundIndex);
+    const total = sockets?.length ?? 1;
+
+    // Exact match with NodeCard socket layout:
+    // total === 1 ? height * 0.45 : (height * 0.25) + idx * 24
+    const topOffset = total === 1 ? rawHeight * 0.45 : (rawHeight * 0.25) + socketIndex * 24;
+
+    let x = type === 'input' ? node.x : node.x + rawWidth * zoom;
+    let y = node.y + topOffset * zoom;
+
     if (socket?.offset) {
-      const zoom = (node as any).zoom ?? 1;
       x += socket.offset.x * zoom;
       y += socket.offset.y * zoom;
     }
-    
+
     return { x, y };
   };
 
@@ -71,13 +78,22 @@ export function WireRenderer({ edges, nodesData, config: _config, onDeleteEdge, 
               opacity={0.8}
             />
             {onDeleteEdge && (
-              <g 
-                transform={`translate(${midX}, ${midY})`} 
-                onClick={() => onDeleteEdge(edge.id)}
-                style={{ cursor: 'pointer' }}
+              <g
+                role="button"
+                aria-label={`Delete connection ${edge.id}`}
+                transform={`translate(${midX}, ${midY})`}
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteEdge(edge.id);
+                }}
+                style={{ cursor: 'pointer', touchAction: 'manipulation' }}
               >
-                <circle r={8} fill="#ff4d4f" />
-                <text x={0} y={0} fontSize={10} fill="white" textAnchor="middle" dominantBaseline="central">✕</text>
+                {/* Invisible expanded touch hit target */}
+                <circle r={16} fill="transparent" />
+                <circle r={9} fill="#ef4444" stroke="#0b0e17" strokeWidth={1.5} />
+                <text x={0} y={0} fontSize={10} fontWeight={700} fill="white" textAnchor="middle" dominantBaseline="central" style={{ pointerEvents: 'none', userSelect: 'none' }}>✕</text>
               </g>
             )}
           </g>
