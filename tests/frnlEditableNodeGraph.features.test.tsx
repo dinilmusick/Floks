@@ -97,7 +97,7 @@ describe('FrnlEditableNodeGraph features', () => {
     });
   });
 
-  it('renders signal labels and live signal readings on movable handles', () => {
+  it('routes socket labels and live signal readings to BottomStrip inspection attributes instead of permanent pills', () => {
     render(
       <FrnlEditableNodeGraph
         nodes={sampleNodes}
@@ -106,10 +106,11 @@ describe('FrnlEditableNodeGraph features', () => {
       />
     );
 
-    const handleSignal = screen.getByLabelText('Live signal on Payload');
-    expect(handleSignal).toHaveTextContent('Payload');
-    expect(handleSignal).toHaveTextContent('STRING');
-    expect(handleSignal).toHaveTextContent('hello');
+    const handle = screen.getByLabelText('Output: Payload (STRING) [hello]');
+    expect(handle).toHaveAttribute('data-skipo-tip', 'Output: Payload (STRING) [hello]');
+    expect(handle).toHaveAttribute('data-label', 'Output: Payload (STRING) [hello]');
+    expect(handle).toHaveAttribute('data-description', 'Payload — Output socket (STRING) • Live: hello');
+    expect(screen.queryByLabelText('Live signal on Payload')).not.toBeInTheDocument();
   });
 
   it('opens a details panel on single-click, supports pinning, and dismisses on canvas click when unpinned', () => {
