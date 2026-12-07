@@ -57,6 +57,8 @@ export const WorkspaceGate: React.FC<WorkspaceGateProps> = ({
       b2Endpoint: w.b2Endpoint || w.storage?.b2Endpoint,
       b2Region: w.b2Region || w.storage?.b2Region,
       localFolderName: w.localFolderName || w.storage?.localFolderName,
+      createdAt: w.createdAt,
+      updatedAt: w.updatedAt,
       metadata: w.metadata,
     }));
   }, [workspaces]);
@@ -68,7 +70,7 @@ export const WorkspaceGate: React.FC<WorkspaceGateProps> = ({
       className="min-h-screen h-screen w-screen bg-[var(--skipo-bg,#0b0e17)] text-[var(--skipo-text,#f8fafc)] font-mono p-6 sm:p-8 flex flex-col items-center justify-center overflow-auto"
       style={{ minHeight: '100vh', height: '100vh', width: '100vw' }}
     >
-      <div className="w-full max-w-4xl my-auto">
+      <div className="w-full max-w-5xl my-auto">
         <header className="mb-6 flex items-center justify-between border-b border-[var(--skipo-border-color,#1e293b)] pb-4">
           <div>
             <h1 className="text-2xl font-black tracking-wider text-[var(--skipo-accent,#f59e0b)] uppercase">
@@ -109,6 +111,7 @@ export const WorkspaceGate: React.FC<WorkspaceGateProps> = ({
           storageService={storageService}
           storageOptions={storageOptions}
           visibility={visibility}
+          contained={false}
           onSelectWorkspace={onSelectWorkspace}
           onCreateWorkspace={onCreateWorkspace || (() => {})}
           onUpdateWorkspace={onUpdateWorkspace}
