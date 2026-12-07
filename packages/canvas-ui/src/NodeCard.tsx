@@ -1,5 +1,6 @@
 'use client';
 import type React from 'react';
+import { useState } from 'react';
 import type { GraphNode } from '@floks/contracts';
 import { MovableSocketView } from './MovableSocketView.js';
 
@@ -10,6 +11,7 @@ export interface NodeCardProps {
   onMouseDown?: (e: React.MouseEvent, nodeId: string) => void;
   onPointerDown?: (e: React.PointerEvent, nodeId: string) => void;
   onDoubleClick?: (nodeId: string) => void;
+  onDelete?: (nodeId: string) => void;
   onSocketMouseDown?: (e: React.MouseEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onSocketMouseUp?: (e: React.MouseEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onSocketPointerDown?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
@@ -68,6 +70,7 @@ export function NodeCard({
   onMouseDown,
   onPointerDown,
   onDoubleClick,
+  onDelete,
   onSocketMouseDown,
   onSocketMouseUp,
   onSocketPointerDown,
@@ -75,6 +78,7 @@ export function NodeCard({
   onSocketNudgeChange,
   getSocketTelemetry
 }: NodeCardProps) {
+  const [hovered, setHovered] = useState(false);
   const width = node.width ?? 130;
   const height = node.height ?? 130;
   const isLongText = (node.label || '').length > 11;
@@ -91,6 +95,8 @@ export function NodeCard({
         userSelect: 'none',
         touchAction: 'none',
       }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       onPointerDown={(e) => {
         if (e.pointerType === 'touch' || e.pointerType === 'pen') {
           onPointerDown?.(e, node.id);
@@ -137,6 +143,42 @@ export function NodeCard({
             overflow: 'hidden'
           }}
         >
+          {onDelete && (hovered || selected) && (
+            <button
+              type="button"
+              aria-label={`Delete node ${node.label || node.id}`}
+              title="Delete node"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(node.id);
+              }}
+              style={{
+                position: 'absolute',
+                top: 4,
+                right: 4,
+                width: 22,
+                height: 22,
+                borderRadius: '50%',
+                border: '1px solid rgba(239, 68, 68, 0.7)',
+                backgroundColor: 'rgba(239, 68, 68, 0.88)',
+                color: '#ffffff',
+                fontSize: 11,
+                fontWeight: 700,
+                lineHeight: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+                zIndex: 12,
+              }}
+            >
+              ✕
+            </button>
+          )}
           {renderNodeEmblem(node.type)}
         </div>
 
