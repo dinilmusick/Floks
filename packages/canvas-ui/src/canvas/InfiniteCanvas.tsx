@@ -21,6 +21,8 @@ export function InfiniteCanvas({
   gridSize = 40
 }: InfiniteCanvasProps) {
   
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+
   const gridBackground = showGrid ? {
     backgroundImage: `
       linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
@@ -31,7 +33,7 @@ export function InfiniteCanvas({
   } : {};
 
   return (
-    <div style={{ width: '100%', height: '100%', position: 'relative', backgroundColor: '#16161a', ...gridBackground }}>
+    <div style={{ width: '100%', height: '100%', position: 'relative', backgroundColor: '#16161a', touchAction: 'none', overscrollBehavior: 'contain', ...gridBackground }}>
       <CanvasViewport transform={transform} onChange={onTransformChange}>
         {items.map(item => (
           <div
@@ -48,9 +50,9 @@ export function InfiniteCanvas({
           </div>
         ))}
       </CanvasViewport>
-      
-      {showMiniMap && (
-        <div style={{ position: 'absolute', bottom: 16, right: 16, zIndex: 100 }}>
+
+      {showMiniMap && !isCompactViewport && (
+        <div style={{ position: 'absolute', bottom: 'max(16px, env(safe-area-inset-bottom))', right: 16, zIndex: 100 }}>
           <MiniMap items={items} transform={transform} />
         </div>
       )}
