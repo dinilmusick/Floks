@@ -13,13 +13,15 @@ interface DockBarProps {
 
 export function DockBar({ items, position = 'bottom', activeId, onItemClick, autoHide = false }: DockBarProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const isTouchOnly = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
+  const effectiveAutoHide = autoHide && !isTouchOnly;
 
   const isVertical = position === 'left' || position === 'right';
   
   const positionStyles: React.CSSProperties = {
     position: 'fixed',
-    ...(position === 'bottom' ? { bottom: '16px', left: '50%', transform: 'translateX(-50%)' } : {}),
-    ...(position === 'top' ? { top: '16px', left: '50%', transform: 'translateX(-50%)' } : {}),
+    ...(position === 'bottom' ? { bottom: 'max(16px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)' } : {}),
+    ...(position === 'top' ? { top: 'max(16px, env(safe-area-inset-top))', left: '50%', transform: 'translateX(-50%)' } : {}),
     ...(position === 'left' ? { left: '16px', top: '50%', transform: 'translateY(-50%)' } : {}),
     ...(position === 'right' ? { right: '16px', top: '50%', transform: 'translateY(-50%)' } : {}),
   };
@@ -37,19 +39,25 @@ export function DockBar({ items, position = 'bottom', activeId, onItemClick, aut
     flexDirection: isVertical ? 'column' : 'row',
     gap: '8px',
     padding: '8px',
-    backgroundColor: 'rgba(25, 25, 25, 0.7)',
+    maxWidth: isVertical ? undefined : 'calc(100vw - 24px)',
+    maxHeight: isVertical ? 'calc(100dvh - 32px)' : undefined,
+    overflowX: isVertical ? 'visible' : 'auto',
+    overflowY: isVertical ? 'auto' : 'visible',
+    WebkitOverflowScrolling: 'touch',
+    touchAction: 'manipulation',
+    backgroundColor: 'rgba(25, 25, 25, 0.78)',
     backdropFilter: 'blur(16px)',
     border: '1px solid rgba(212, 175, 55, 0.3)',
     borderRadius: '16px',
     boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
     zIndex: 9999,
     transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-    transform: autoHide && !isHovered ? hiddenTransform : baseTransform,
+    transform: effectiveAutoHide && !isHovered ? hiddenTransform : baseTransform,
   };
 
   return (
     <>
-      {autoHide && (
+      {effectiveAutoHide && (
         <div 
           style={{
             position: 'fixed',
