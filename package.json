@@ -1,6 +1,6 @@
 {
   "name": "@ultrst-armada/floks",
-  "version": "2.0.30",
+  "version": "2.0.31",
   "private": false,
   "publishConfig": {
     "access": "public",
