@@ -22,7 +22,62 @@ export interface MovableSocketViewProps {
     trigger?: { active: boolean; intensity: number };
     osc?: { active: boolean; value: number; phase: number };
     gain?: { db: number; formatted: string; color: string };
+    signalType?: string;
+    value?: unknown;
+    formatted?: string;
+    active?: boolean;
+    color?: string;
   };
+}
+
+const SIGNAL_COLORS: Record<string, string> = {
+  trigger: '#fb923c',
+  midi: '#ec4899',
+  midi_stream: '#ec4899',
+  midi_packet: '#f43f5e',
+  audio: '#00ffff',
+  audio_mono: '#38bdf8',
+  audio_stereo: '#00ffff',
+  audio_packet: '#818cf8',
+  curve: '#10b981',
+  curve_stream: '#10b981',
+  curve_packet: '#34d399',
+  string: '#e879f9',
+  number: '#22c55e',
+  boolean: '#ef4444',
+  bool: '#ef4444',
+  object: '#60a5fa',
+  array: '#14b8a6',
+};
+
+function formatSignalReading(telemetry?: MovableSocketViewProps['telemetry']): string {
+  if (!telemetry) return '';
+  if (telemetry.formatted) return telemetry.formatted;
+  if (telemetry.midi?.active) return `MIDI ${telemetry.midi.note}`;
+  if (telemetry.gain?.formatted) return telemetry.gain.formatted;
+  if (telemetry.trigger?.active) return 'TRIG';
+  if (telemetry.osc?.active) return telemetry.osc.value.toFixed(2);
+  if (telemetry.audioStereoLevels) {
+    return `${Math.round(Math.max(telemetry.audioStereoLevels.left, telemetry.audioStereoLevels.right) * 100)}%`;
+  }
+  if (typeof telemetry.audioMonoLevel === 'number' && telemetry.audioMonoLevel > 0) {
+    return `${Math.round(telemetry.audioMonoLevel * 100)}%`;
+  }
+  if (telemetry.value !== undefined && telemetry.value !== null && telemetry.value !== '') {
+    if (typeof telemetry.value === 'string') {
+      return telemetry.value.length > 14 ? `${telemetry.value.slice(0, 13)}…` : telemetry.value;
+    }
+    if (typeof telemetry.value === 'number' || typeof telemetry.value === 'boolean') {
+      return String(telemetry.value);
+    }
+    try {
+      const json = JSON.stringify(telemetry.value);
+      return json.length > 16 ? `${json.slice(0, 15)}…` : json;
+    } catch {
+      return '[obj]';
+    }
+  }
+  return '';
 }
 
 export function MovableSocketView({
@@ -43,8 +98,11 @@ export function MovableSocketView({
 
   const nudge = socket.offset ?? { x: 0, y: 0 };
   const isDisplaced = nudge.x !== 0 || nudge.y !== 0;
-  const themeColor = isRight ? 'var(--skipo-accent, #61afef)' : '#98c379';
+  const sigKey = String(telemetry?.signalType || socket.signalType || socket.dataType || '').toLowerCase();
+  const themeColor = telemetry?.color || SIGNAL_COLORS[sigKey] || (isRight ? 'var(--skipo-accent, #61afef)' : '#98c379');
   const beamPoints = isDisplaced ? getBeamPoints(nudge, 6, 1.5) : '';
+  const readingText = formatSignalReading(telemetry);
+  const typeTag = socket.dataType || socket.signalType || '';
 
   const handleGizmoPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
@@ -103,30 +161,48 @@ export function MovableSocketView({
         </svg>
       )}
 
-      {telemetry && (
+      {(socket.label || readingText) && (
         <div
           aria-label={`Live signal on ${socket.label}`}
           style={{
             position: 'absolute',
-            left: isRight ? 10 : -10,
+            left: nudge.x + (isRight ? 12 : -12),
             top: nudge.y,
             transform: `translateY(-50%) ${isRight ? '' : 'translateX(-100%)'}`,
-            minWidth: 34,
-            padding: '1px 3px',
-            borderRadius: 3,
-            background: 'rgba(0,0,0,0.72)',
-            border: `1px solid ${telemetry.gain?.color ?? (telemetry.midi?.active ? '#ec4899' : themeColor)}`,
-            color: telemetry.gain?.color ?? (telemetry.midi?.active ? '#ec4899' : themeColor),
-            fontSize: 7,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            whiteSpace: 'nowrap',
+            padding: '1px 5px',
+            borderRadius: 4,
+            background: 'rgba(10, 14, 23, 0.86)',
+            border: `1px solid ${telemetry?.gain?.color ?? (telemetry?.midi?.active ? '#ec4899' : themeColor)}`,
+            color: '#e2e8f0',
+            fontSize: 9,
             fontFamily: 'monospace',
             pointerEvents: 'none',
-            zIndex: 8
+            zIndex: 8,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.45)',
           }}
         >
-          {telemetry.midi?.active ? `MIDI ${telemetry.midi.note}` :
-           telemetry.gain?.formatted ?? (telemetry.trigger?.active ? 'TRIGGER' :
-           telemetry.osc?.active ? telemetry.osc.value.toFixed(2) :
-           telemetry.audioStereoLevels ? `${Math.round(Math.max(telemetry.audioStereoLevels.left, telemetry.audioStereoLevels.right) * 100)}%` : '')}
+          {socket.label && <span style={{ fontWeight: 600 }}>{socket.label}</span>}
+          {typeTag && (
+            <span style={{ color: themeColor, opacity: 0.9, fontSize: 8 }}>
+              {typeTag}
+            </span>
+          )}
+          {readingText && (
+            <span
+              style={{
+                color: telemetry?.gain?.color ?? (telemetry?.midi?.active ? '#ec4899' : themeColor),
+                fontWeight: 700,
+                borderLeft: '1px solid rgba(148, 163, 184, 0.35)',
+                paddingLeft: 4,
+              }}
+            >
+              {readingText}
+            </span>
+          )}
         </div>
       )}
 
