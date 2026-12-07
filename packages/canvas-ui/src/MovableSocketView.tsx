@@ -12,6 +12,8 @@ export interface MovableSocketViewProps {
   topOffset?: number;
   onMouseDown?: (e: React.MouseEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onMouseUp?: (e: React.MouseEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
+  onPointerDown?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
+  onPointerUp?: (e: React.PointerEvent, nodeId: string, socketId: string, type: 'input' | 'output') => void;
   onSocketNudgeChange?: (nodeId: string, socketId: string, nudge: { x: number; y: number }) => void;
   telemetry?: {
     audioMonoLevel?: number;
@@ -30,6 +32,8 @@ export function MovableSocketView({
   topOffset = 50,
   onMouseDown,
   onMouseUp,
+  onPointerDown,
+  onPointerUp,
   onSocketNudgeChange,
   telemetry
 }: MovableSocketViewProps) {
@@ -42,13 +46,13 @@ export function MovableSocketView({
   const themeColor = isRight ? 'var(--skipo-accent, #61afef)' : '#98c379';
   const beamPoints = isDisplaced ? getBeamPoints(nudge, 6, 1.5) : '';
 
-  const handleGizmoMouseDown = (e: React.MouseEvent) => {
+  const handleGizmoPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
     e.preventDefault();
     isDraggingGizmo.current = true;
     dragStart.current = { x: e.clientX, y: e.clientY, origX: nudge.x, origY: nudge.y };
 
-    const handleMouseMove = (ev: MouseEvent) => {
+    const handlePointerMove = (ev: PointerEvent) => {
       if (!isDraggingGizmo.current) return;
       const updated = {
         x: Math.round(dragStart.current.origX + (ev.clientX - dragStart.current.x)),
@@ -57,14 +61,16 @@ export function MovableSocketView({
       onSocketNudgeChange?.(nodeId, socket.id, updated);
     };
 
-    const handleMouseUpDoc = () => {
+    const handlePointerUpDoc = () => {
       isDraggingGizmo.current = false;
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUpDoc);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUpDoc);
+      window.removeEventListener('pointercancel', handlePointerUpDoc);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUpDoc);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUpDoc);
+    window.addEventListener('pointercancel', handlePointerUpDoc);
   };
 
   return (
@@ -124,23 +130,37 @@ export function MovableSocketView({
         </div>
       )}
 
-      {/* Socket Handle */}
+      {/* Socket Handle with expanded 36px touch hit target */}
       <div
+        data-floks-socket-node={nodeId}
+        data-floks-socket-id={socket.id}
+        data-floks-socket-type={isRight ? 'output' : 'input'}
         style={{
           position: 'absolute',
-          left: nudge.x - 6,
-          top: nudge.y - 6,
-          width: '12px',
-          height: '12px',
-          borderRadius: '50%',
-          backgroundColor: themeColor,
+          left: nudge.x - 18,
+          top: nudge.y - 18,
+          width: '36px',
+          height: '36px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           cursor: 'crosshair',
-          border: '2px solid var(--skipo-surface, #222)',
-          boxShadow: isHovered ? `0 0 8px ${themeColor}` : '0 2px 4px rgba(0,0,0,0.5)',
+          touchAction: 'none',
           zIndex: 4,
-          transition: 'box-shadow 0.15s ease'
         }}
         title={`${socket.label} (${socket.type})`}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+            e.stopPropagation();
+            onPointerDown?.(e, nodeId, socket.id, isRight ? 'output' : 'input');
+          }
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+            e.stopPropagation();
+            onPointerUp?.(e, nodeId, socket.id, isRight ? 'output' : 'input');
+          }
+        }}
         onMouseDown={(e) => {
           e.stopPropagation();
           onMouseDown?.(e, nodeId, socket.id, isRight ? 'output' : 'input');
@@ -149,7 +169,20 @@ export function MovableSocketView({
           e.stopPropagation();
           onMouseUp?.(e, nodeId, socket.id, isRight ? 'output' : 'input');
         }}
-      />
+      >
+        <div
+          style={{
+            width: '12px',
+            height: '12px',
+            borderRadius: '50%',
+            backgroundColor: themeColor,
+            border: '2px solid var(--skipo-surface, #222)',
+            boxShadow: isHovered ? `0 0 8px ${themeColor}` : '0 2px 4px rgba(0,0,0,0.5)',
+            pointerEvents: 'none',
+            transition: 'box-shadow 0.15s ease'
+          }}
+        />
+      </div>
 
       {/* 4-Way Move Gizmo to displace handle without moving node body */}
       {isHovered && (
@@ -159,18 +192,19 @@ export function MovableSocketView({
             position: 'absolute',
             left: nudge.x + (isRight ? 10 : -22),
             top: nudge.y - 7,
-            width: '14px',
-            height: '14px',
+            width: '20px',
+            height: '20px',
             borderRadius: '3px',
             backgroundColor: 'var(--skipo-surface, #222)',
             border: '1px solid var(--skipo-accent, #d4af37)',
             cursor: 'grab',
+            touchAction: 'none',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 6
           }}
-          onMouseDown={handleGizmoMouseDown}
+          onPointerDown={handleGizmoPointerDown}
         >
           <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="var(--skipo-accent, #d4af37)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="5 9 2 12 5 15" /><polyline points="9 5 12 2 15 5" /><polyline points="15 19 12 22 9 19" /><polyline points="19 9 22 12 19 15" />
