@@ -44,6 +44,76 @@ const BottomStripContext = createContext<BottomStripContextValue | null>(null);
 export interface BottomStripProviderProps {
   children: React.ReactNode;
   initialAutoSave?: boolean;
+  disableGlobalInspectionBridge?: boolean;
+}
+
+/**
+ * GlobalInspectionTextBridge — Intercepts pointer and focus events on any element
+ * with [title], [data-tooltip], [data-skipo-tip], or [data-label], strips native
+ * title attributes into data-skipo-tip to suppress OS tooltips, and routes
+ * inspection labels/descriptions to the BottomStrip center slot.
+ */
+export function GlobalInspectionTextBridge() {
+  const { setInspectionText } = useBottomStrip();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const inspectElement = (target: EventTarget | null) => {
+      if (!target || typeof (target as HTMLElement).closest !== 'function') return;
+      const el = (target as HTMLElement).closest(
+        '[title], [data-tooltip], [data-skipo-tip], [data-label]'
+      ) as HTMLElement | null;
+      if (!el) return;
+
+      const directLabel = el.getAttribute('data-label');
+      const directDesc = el.getAttribute('data-description');
+      const nativeTitle = el.getAttribute('title');
+      const tip = el.getAttribute('data-skipo-tip') || el.getAttribute('data-tooltip') || nativeTitle;
+
+      if (el.hasAttribute('title')) {
+        if (nativeTitle && !el.hasAttribute('data-skipo-tip')) {
+          el.setAttribute('data-skipo-tip', nativeTitle);
+        }
+        el.removeAttribute('title');
+      }
+
+      if (directLabel || directDesc) {
+        setInspectionText({
+          label: directLabel || tip || undefined,
+          description: directDesc || undefined,
+        });
+      } else if (tip) {
+        setInspectionText(tip);
+      }
+    };
+
+    const clearInspection = (target: EventTarget | null) => {
+      if (!target || typeof (target as HTMLElement).closest !== 'function') return;
+      const el = (target as HTMLElement).closest(
+        '[data-skipo-tip], [data-tooltip], [data-label], [data-description]'
+      ) as HTMLElement | null;
+      if (el) setInspectionText(null);
+    };
+
+    const handlePointerOver = (e: PointerEvent) => inspectElement(e.target);
+    const handlePointerOut = (e: PointerEvent) => clearInspection(e.target);
+    const handleFocus = (e: FocusEvent) => inspectElement(e.target);
+    const handleBlur = (e: FocusEvent) => clearInspection(e.target);
+
+    window.addEventListener('pointerover', handlePointerOver, true);
+    window.addEventListener('pointerout', handlePointerOut, true);
+    window.addEventListener('focus', handleFocus, true);
+    window.addEventListener('blur', handleBlur, true);
+    return () => {
+      window.removeEventListener('pointerover', handlePointerOver, true);
+      window.removeEventListener('pointerout', handlePointerOut, true);
+      window.removeEventListener('focus', handleFocus, true);
+      window.removeEventListener('blur', handleBlur, true);
+    };
+  }, [setInspectionText]);
+
+  return null;
 }
 
 function useAutoSaveController(initialEnabled: boolean) {
@@ -94,7 +164,8 @@ function useSystemMessageController() {
 
 export function BottomStripProvider({
   children,
-  initialAutoSave = true
+  initialAutoSave = true,
+  disableGlobalInspectionBridge = false,
 }: BottomStripProviderProps) {
   const [inspectionText, setInspectionTextState] = useState<string | null>(null);
   const [inspectionDescription, setInspectionDescription] = useState<string | null>(null);
@@ -161,6 +232,7 @@ export function BottomStripProvider({
 
   return (
     <BottomStripContext.Provider value={value}>
+      {!disableGlobalInspectionBridge && <GlobalInspectionTextBridge />}
       {children}
     </BottomStripContext.Provider>
   );

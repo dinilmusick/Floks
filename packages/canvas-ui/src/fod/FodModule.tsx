@@ -1,5 +1,7 @@
 'use client';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import { BaseButton, BaseTooltip } from '@floks/ui';
+import { Plus, Save, Play, Loader2 } from 'lucide-react';
 export interface FodNodeDefinition {type:string;label:string;description:string;category:string;group:string;inputs:Array<{id:string;name:string;direction:string;dataType:string}>;outputs:Array<{id:string;name:string;direction:string;dataType:string}>;metadata?:Record<string,any>;}
 interface FodFlow {id:string;name:string;description?:string;version:number;createdAt:string;updatedAt:string;nodes:any[];edges:any[];viewport?:any;metadata?:Record<string,unknown>;}
 import {FrnlEditableNodeGraph} from '../frnl-editable-node-graph/index.js';
@@ -314,9 +316,23 @@ function WorkspaceFlows({runtime,nodeDefinitions,workspaceId,className,scopeKey}
   return <div className={className} style={{display:'grid',gridTemplateColumns:'220px 1fr',gridTemplateRows:'44px 1fr',height:'100%',minHeight:500}}>
     <div style={{gridColumn:'1 / -1',display:'flex',alignItems:'center',gap:8,padding:'6px 10px',borderBottom:'1px solid var(--skipo-border,#333)',background:'var(--skipo-matte-bg,#111)'}}>
       <strong>FOD</strong><select value={activeId ?? ''} onChange={e=>setActiveId(e.target.value || null)}><option value=''>Select flow</option>{flows.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
-      <button type='button' onClick={createFlow}>New flow</button>
+      <BaseTooltip content="NEW FLOW" description="Create a new empty workflow">
+        <BaseButton type="button" size="sm" variant="ghost" aria-label="New flow" onClick={createFlow} style={{ width: 28, height: 28, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Plus size={14} />
+        </BaseButton>
+      </BaseTooltip>
       {flow && <input aria-label="Workflow name" value={flow.name} onChange={event=>setFlow({...flow,name:event.target.value})} />}
-      <button type='button' onClick={()=>void save().catch(error=>setMessage(String(error)))} disabled={!flow?.name.trim()}>Save as App Workflow</button><button type='button' onClick={()=>void run()} disabled={!flow||running}>{running?'Running…':'Run'}</button><span>{message}</span>
+      <BaseTooltip content="SAVE AS APP WORKFLOW" description="Persist workflow changes to the workspace">
+        <BaseButton type="button" size="sm" variant="ghost" aria-label="Save as App Workflow" onClick={()=>void save().catch(error=>setMessage(String(error)))} disabled={!flow?.name.trim()} style={{ width: 28, height: 28, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Save size={14} />
+        </BaseButton>
+      </BaseTooltip>
+      <BaseTooltip content={running ? 'RUNNING WORKFLOW' : 'RUN WORKFLOW'} description={running ? 'Workflow execution in progress' : 'Execute the active workflow'}>
+        <BaseButton type="button" size="sm" variant="accent" aria-label={running ? 'Running…' : 'Run'} onClick={()=>void run()} disabled={!flow||running} style={{ width: 28, height: 28, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+        </BaseButton>
+      </BaseTooltip>
+      <span>{message}</span>
     </div>
     <aside style={{overflow:'auto',padding:10,borderRight:'1px solid var(--skipo-border,#333)'}}>
       <label style={{display:'block',fontSize:12}}>Remote application
