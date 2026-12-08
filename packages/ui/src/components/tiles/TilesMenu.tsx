@@ -3,6 +3,7 @@ import { Search, Plus } from 'lucide-react';
 import { defineFrnlComponent } from '@ultrst-armada/frnlts';
 import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from '../../frnl/store.js';
+import { BaseButton } from '../base/BaseButton.js';
 
 export interface FrnlTileRecord {
   id: string;
@@ -135,7 +136,17 @@ export function TilesMenu<T extends FrnlTileRecord>({
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--skipo-text-muted)]" />
             <input value={query} onChange={(e) => { setQuery(e.target.value); frnl.events.search(e.target.value); }} placeholder={searchPlaceholder} className="h-8 w-48 bg-[var(--skipo-bg)] border border-[var(--skipo-border-color)] pl-8 pr-2 text-xs outline-none" />
           </label>
-          {onCreate && <button type="button" onClick={() => frnl.events.create(undefined)} className="h-8 px-3 bg-[var(--skipo-accent)] text-black text-[10px] font-black uppercase flex items-center gap-1.5"><Plus size={13} />{createLabel}</button>}
+          {onCreate && (
+            <BaseButton
+              type="button"
+              variant="accent"
+              size="md"
+              onClick={() => frnl.events.create(undefined)}
+              label={createLabel}
+              icon={<Plus size={19} strokeWidth={2.6} />}
+              className="h-9 w-9 p-0 flex items-center justify-center"
+            />
+          )}
         </div>
       </header>
       {error && <div className="mb-3 border border-red-500/70 bg-red-500/10 p-3 text-xs text-red-300">{error}</div>}
