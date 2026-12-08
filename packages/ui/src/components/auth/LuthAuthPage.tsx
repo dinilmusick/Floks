@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import { BaseButton } from '../base/BaseButton.js';
 import { AuthPage, type AuthPageProps, type AuthResult } from './AuthPage.js';
 import { AuthLoadingScreen } from './AuthLoadingScreen.js';
 import { createLuthAuthClient as createClient } from './LuthAuthClient.js';
@@ -174,7 +176,14 @@ export const LuthAuthPage: React.FC<LuthAuthPageProps> = ({
       <div data-frnl-component="LuthAuthenticatedView" className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[var(--skipo-bg)] text-[var(--skipo-text)] font-mono">
         <span className="text-xs">SIGNED IN AS {auth.user.email}</span>
         {auth.error && <p role="alert">{auth.error}</p>}
-        <button type="button" onClick={() => { void auth.signOut(); }} className="border px-4 py-2 text-xs">SIGN OUT</button>
+        <BaseButton
+          type="button"
+          variant="danger"
+          size="md"
+          onClick={() => { void auth.signOut(); }}
+          label="Sign Out"
+          icon={<LogOut size={18} strokeWidth={2.4} />}
+        />
       </div>
     );
   }

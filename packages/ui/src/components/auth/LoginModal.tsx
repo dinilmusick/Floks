@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, AlertCircle } from 'lucide-react';
+import { ArrowRight, AlertCircle, LogIn, UserPlus, X } from 'lucide-react';
 import { BaseButton } from '../base/BaseButton.js';
 import { BaseInput } from '../base/BaseInput.js';
 import { GoogleSignInButton } from './GoogleSignInButton.js';
@@ -86,25 +86,46 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       <div className="w-full max-w-md p-6 border-2 border-[var(--skipo-border-color)] bg-[var(--skipo-surface)] text-[var(--skipo-text)] shadow-2xl rounded-lg space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--skipo-border-color)]">
           <span className="font-black text-sm tracking-wider uppercase">{appName} Authentication</span>
-          {onClose && <button type="button" onClick={onClose} aria-label="Close authentication" className="text-xs">CLOSE</button>}
+          {onClose && (
+            <BaseButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              label="Close authentication"
+              icon={<X size={18} strokeWidth={2.4} />}
+            />
+          )}
         </div>
         {error && <div role="alert" className="p-3 border border-red-500/60 bg-red-500/10 text-red-300 text-xs rounded flex items-start gap-2"><AlertCircle size={14} className="shrink-0 mt-0.5" /><span>{error}</span></div>}
         <form onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
           {isRegister && <div><label className="block text-[10px] font-black uppercase mb-1">Full Name *</label><BaseInput type="text" value={name} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value)} required placeholder="Your name" autoComplete="name" /></div>}
           <div><label className="block text-[10px] font-black uppercase mb-1">Email Address *</label><BaseInput type="email" value={email} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)} required placeholder="user@example.com" autoComplete="username" /></div>
           <div><label className="block text-[10px] font-black uppercase mb-1">Password *</label><BaseInput type="password" value={password} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPassword(event.target.value)} required autoComplete={isRegister ? 'new-password' : 'current-password'} /></div>
-          <BaseButton variant="accent" size="md" type="submit" disabled={auth.loading || googleLoading} className="w-full flex items-center justify-center gap-2">
-            <span>{auth.loading ? 'AUTHENTICATING...' : isRegister ? 'REGISTER & ENTER' : 'SIGN IN'}</span><ArrowRight size={14} />
-          </BaseButton>
+          <BaseButton
+            variant="accent"
+            size="md"
+            type="submit"
+            disabled={auth.loading || googleLoading}
+            loading={auth.loading}
+            label={auth.loading ? 'Authenticating...' : isRegister ? 'Register & Enter' : 'Sign In'}
+            icon={<ArrowRight size={20} strokeWidth={2.5} />}
+            className="w-full h-11 flex items-center justify-center"
+          />
         </form>
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-[9px] text-[var(--skipo-text-muted)]"><span className="h-px flex-1 bg-[var(--skipo-border-color)]" /> OR <span className="h-px flex-1 bg-[var(--skipo-border-color)]" /></div>
           <GoogleSignInButton disabled={auth.loading || googleLoading} loading={googleLoading} onSignIn={handleGoogleSignIn} />
         </div>
         <div className="pt-2 border-t border-[var(--skipo-border-color)]/60 flex items-center justify-between text-[11px]">
-          <button type="button" onClick={() => { setIsRegister(!isRegister); setLocalError(null); }} className="text-[var(--skipo-accent)] hover:underline cursor-pointer">
-            {isRegister ? 'Already have an account? Sign In' : 'Create new account'}
-          </button>
+          <BaseButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => { setIsRegister(!isRegister); setLocalError(null); }}
+            label={isRegister ? 'Already have an account? Sign In' : 'Create new account'}
+            icon={isRegister ? <LogIn size={18} strokeWidth={2.4} /> : <UserPlus size={18} strokeWidth={2.4} />}
+          />
           <span className="text-[10px] text-[var(--skipo-text-muted)]">SECURED BY LUTH</span>
         </div>
       </div>

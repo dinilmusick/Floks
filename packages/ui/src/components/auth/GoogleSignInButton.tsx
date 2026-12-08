@@ -1,4 +1,5 @@
 import React from 'react';
+import { useBottomStrip } from '../bottom-strip/BottomStripContext.js';
 
 export interface GoogleSignInButtonProps {
   onSignIn?: () => Promise<void> | void;
@@ -10,7 +11,7 @@ export interface GoogleSignInButtonProps {
   className?: string;
 }
 
-export const GoogleIcon: React.FC<{ size?: number; className?: string }> = ({ size = 14, className = '' }) => (
+export const GoogleIcon: React.FC<{ size?: number; className?: string }> = ({ size = 20, className = '' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" style={{ flexShrink: 0 }}>
     <path
       fill="#4285F4"
@@ -38,36 +39,53 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   loading = false,
   label = 'CONTINUE WITH GOOGLE',
   className = '',
-}) => href ? (
-  <a
-    href={href}
-    aria-label={label}
-    aria-disabled={disabled || loading}
-    onClick={disabled || loading ? (event) => event.preventDefault() : undefined}
-    className={`w-full py-2.5 text-[10px] font-black border-2 border-[var(--skipo-border-color)] bg-[var(--skipo-bg)] hover:bg-[var(--skipo-surface-hover,var(--skipo-surface))] text-[var(--skipo-text)] flex items-center justify-center gap-2.5 transition-colors cursor-pointer select-none ${disabled || loading ? 'opacity-50 pointer-events-none' : ''} ${className}`}
-  >
-    {loading ? (
-      <span className="inline-block w-3.5 h-3.5 border-2 border-[var(--skipo-accent)] border-t-transparent rounded-full animate-spin" />
-    ) : (
-      <GoogleIcon size={14} />
-    )}
-    <span>{loading ? 'CONNECTING GOOGLE...' : label}</span>
-  </a>
-) : (
-  <button
-    type="button"
-    onClick={() => void onSignIn?.()}
-    disabled={disabled || loading}
-    className={`w-full py-2.5 text-[10px] font-black border-2 border-[var(--skipo-border-color)] bg-[var(--skipo-bg)] hover:bg-[var(--skipo-surface-hover,var(--skipo-surface))] text-[var(--skipo-text)] flex items-center justify-center gap-2.5 transition-colors cursor-pointer select-none disabled:opacity-50 ${className}`}
-    aria-label={label}
-  >
-    {loading ? (
-      <span className="inline-block w-3.5 h-3.5 border-2 border-[var(--skipo-accent)] border-t-transparent rounded-full animate-spin" />
-    ) : (
-      <GoogleIcon size={14} />
-    )}
-    <span>{loading ? 'CONNECTING GOOGLE...' : label}</span>
-  </button>
-);
+}) => {
+  const { setInspectionText } = useBottomStrip();
+  const effectiveLabel = loading ? 'Connecting Google...' : label;
+  const showTip = () => setInspectionText(effectiveLabel, null);
+  const clearTip = () => setInspectionText(null, null);
+
+  return href ? (
+    <a
+      href={href}
+      aria-label={effectiveLabel}
+      aria-disabled={disabled || loading}
+      data-skipo-tip={effectiveLabel}
+      data-skipo-icon-only="true"
+      onMouseEnter={showTip}
+      onMouseLeave={clearTip}
+      onFocus={showTip}
+      onBlur={clearTip}
+      onClick={disabled || loading ? (event) => event.preventDefault() : undefined}
+      className={`w-full h-11 border-2 border-[var(--skipo-border-color)] bg-[var(--skipo-bg)] hover:bg-[var(--skipo-surface-hover,var(--skipo-surface))] text-[var(--skipo-text)] flex items-center justify-center transition-colors cursor-pointer select-none ${disabled || loading ? 'opacity-50 pointer-events-none' : ''} ${className}`}
+    >
+      {loading ? (
+        <span className="inline-block w-5 h-5 border-2 border-[var(--skipo-accent)] border-t-transparent rounded-full animate-spin" />
+      ) : (
+        <GoogleIcon size={20} />
+      )}
+    </a>
+  ) : (
+    <button
+      type="button"
+      onClick={() => void onSignIn?.()}
+      disabled={disabled || loading}
+      aria-label={effectiveLabel}
+      data-skipo-tip={effectiveLabel}
+      data-skipo-icon-only="true"
+      onMouseEnter={showTip}
+      onMouseLeave={clearTip}
+      onFocus={showTip}
+      onBlur={clearTip}
+      className={`w-full h-11 border-2 border-[var(--skipo-border-color)] bg-[var(--skipo-bg)] hover:bg-[var(--skipo-surface-hover,var(--skipo-surface))] text-[var(--skipo-text)] flex items-center justify-center transition-colors cursor-pointer select-none disabled:opacity-50 ${className}`}
+    >
+      {loading ? (
+        <span className="inline-block w-5 h-5 border-2 border-[var(--skipo-accent)] border-t-transparent rounded-full animate-spin" />
+      ) : (
+        <GoogleIcon size={20} />
+      )}
+    </button>
+  );
+};
 
 export default GoogleSignInButton;
