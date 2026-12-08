@@ -2,17 +2,21 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import {
   AlertTriangle,
   Calendar,
+  Check,
   Cloud,
   FolderOpen,
   HardDrive,
   Loader2,
   LogOut,
   RefreshCw,
+  ShieldCheck,
   Trash2,
+  X,
 } from 'lucide-react';
 import { defineFrnlComponent } from '@ultrst-armada/frnlts';
 import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from '../../frnl/store.js';
+import { BaseButton } from '../base/BaseButton.js';
 import { TilesMenu } from '../tiles/TilesMenu.js';
 import { describeGoogleDriveError } from './GoogleDriveWorkspacePicker.js';
 import {
@@ -550,20 +554,28 @@ export function WorkspaceTilesMenu({
     >
       {onLogout && (
         <div className="flex justify-end gap-2">
-          <button
+          <BaseButton
             type="button"
+            variant="danger"
+            size="md"
             onClick={() => frnl.events.logout(undefined)}
-            className="h-8 px-3 border border-red-500/60 hover:bg-red-950/20 text-red-300 text-[10px] font-black flex items-center gap-1.5 transition-colors"
-          >
-            <LogOut size={12} /> LOGOUT
-          </button>
+            label="Logout"
+            icon={<LogOut size={18} strokeWidth={2.4} />}
+          />
         </div>
       )}
 
       {reconnectNotice && (
         <div role="status" className="border border-emerald-500/60 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300 flex items-center justify-between gap-2">
           <span>{reconnectNotice}</span>
-          <button type="button" onClick={() => setReconnectNotice(null)} className="text-[10px] uppercase font-bold underline">Dismiss</button>
+          <BaseButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setReconnectNotice(null)}
+            label="Dismiss"
+            icon={<X size={16} strokeWidth={2.4} />}
+          />
         </div>
       )}
 
@@ -639,43 +651,46 @@ export function WorkspaceTilesMenu({
                       >
                         {isConfirming ? (
                           <>
-                            <button
+                            <BaseButton
                               type="button"
+                              variant="danger"
+                              size="sm"
                               disabled={isDeleting}
+                              loading={isDeleting}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 void handleDeleteWorkspace(ws.id);
                               }}
-                              className="h-6 px-2 border border-red-500/70 bg-red-500/20 text-red-200 text-[9px] font-black uppercase disabled:opacity-50"
-                            >
-                              {isDeleting ? '...' : 'DELETE'}
-                            </button>
-                            <button
+                              label={isDeleting ? 'Deleting workspace...' : `Confirm delete ${displayName}`}
+                              icon={<Check size={16} strokeWidth={2.5} />}
+                            />
+                            <BaseButton
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               disabled={isDeleting}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setConfirmDeleteId(null);
                               }}
-                              className="h-6 px-2 border border-[var(--skipo-border-color)] text-[var(--skipo-text-muted)] text-[9px] font-black uppercase disabled:opacity-50"
-                            >
-                              CANCEL
-                            </button>
+                              label="Cancel delete"
+                              icon={<X size={16} strokeWidth={2.5} />}
+                            />
                           </>
                         ) : (
-                          <button
+                          <BaseButton
                             type="button"
-                            aria-label={`Delete workspace ${displayName}`}
-                            title="Delete workspace"
+                            variant="ghost"
+                            size="sm"
+                            label={`Delete workspace ${displayName}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setDeleteError(null);
                               setConfirmDeleteId(ws.id);
                             }}
-                            className="p-1 text-[var(--skipo-text-muted)] hover:text-red-400 transition-colors"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                            icon={<Trash2 size={16} strokeWidth={2.3} />}
+                            className="text-[var(--skipo-text-muted)] hover:text-red-400"
+                          />
                         )}
                       </div>
                     )}
@@ -704,24 +719,25 @@ export function WorkspaceTilesMenu({
                     <p role="alert" className="text-[10px] leading-snug text-red-300 break-words">
                       {health?.error || 'Storage connection requires reconnection.'}
                     </p>
-                    <button
+                    <BaseButton
                       type="button"
+                      variant="danger"
+                      size="sm"
                       disabled={isReconnecting}
+                      loading={isReconnecting}
                       onClick={(e) => {
                         e.stopPropagation();
                         void handleReconnectWorkspace(ws);
                       }}
-                      className="inline-flex items-center gap-1.5 h-7 px-2.5 border border-red-400/70 bg-red-500/20 hover:bg-red-500/30 text-red-100 text-[10px] font-black uppercase tracking-wide transition-colors disabled:opacity-50"
-                    >
-                      {isReconnecting
-                        ? <Loader2 size={11} className="animate-spin" />
-                        : <RefreshCw size={11} />}
-                      {isReconnecting
-                        ? 'Reconnecting...'
-                        : provider === 'google_drive'
-                          ? 'Reconnect Google Drive'
-                          : 'Reconnect Backblaze'}
-                    </button>
+                      label={
+                        isReconnecting
+                          ? 'Reconnecting...'
+                          : provider === 'google_drive'
+                            ? 'Reconnect Google Drive'
+                            : 'Reconnect Backblaze'
+                      }
+                      icon={<RefreshCw size={16} strokeWidth={2.4} />}
+                    />
                   </div>
                 ) : (
                   <div
@@ -798,15 +814,16 @@ export function WorkspaceTilesMenu({
               />
             </label>
 
-            <button
+            <BaseButton
               type="button"
+              variant="secondary"
+              size="md"
               disabled={b2Testing || b2Saving || !b2KeyId.trim() || !b2ApplicationKey.trim()}
+              loading={b2Testing}
               onClick={() => void handleTestBackblazeReconnect()}
-              className="h-8 border px-3 text-xs font-bold disabled:opacity-50"
-              style={{ borderColor: border }}
-            >
-              {b2Testing ? 'Testing credentials…' : 'Test B2 credentials'}
-            </button>
+              label={b2Testing ? 'Testing credentials…' : 'Test B2 credentials'}
+              icon={<ShieldCheck size={18} strokeWidth={2.4} />}
+            />
 
             {b2Tested && (
               <label className="block space-y-1">
@@ -829,24 +846,25 @@ export function WorkspaceTilesMenu({
             )}
 
             <div className="flex justify-end gap-2 border-t pt-3" style={{ borderColor: border }}>
-              <button
+              <BaseButton
                 type="button"
+                variant="secondary"
+                size="md"
                 disabled={b2Testing || b2Saving}
                 onClick={() => setB2ReconnectTarget(null)}
-                className="h-8 border px-3 text-xs"
-                style={{ borderColor: border }}
-              >
-                Cancel
-              </button>
-              <button
+                label="Cancel"
+                icon={<X size={18} strokeWidth={2.4} />}
+              />
+              <BaseButton
                 type="button"
+                variant="accent"
+                size="md"
                 disabled={b2Saving || !b2Tested || !b2BucketName}
+                loading={b2Saving}
                 onClick={() => void handleSaveBackblazeReconnect()}
-                className="h-8 px-3 text-xs font-black uppercase text-black disabled:opacity-50"
-                style={{ backgroundColor: accent }}
-              >
-                {b2Saving ? 'Saving…' : 'Reconnect'}
-              </button>
+                label={b2Saving ? 'Saving…' : 'Reconnect'}
+                icon={<Check size={18} strokeWidth={2.5} />}
+              />
             </div>
           </div>
         </div>
