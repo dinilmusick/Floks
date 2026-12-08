@@ -151,7 +151,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               type="button"
               variant={mode === 'login' ? 'accent' : 'secondary'}
               size="md"
-              label="Sign In"
+              label="SIGN IN"
               aria-pressed={mode === 'login'}
               icon={<LogIn size={20} strokeWidth={2.4} />}
               onClick={() => { setMode('login'); setError(null); }}
@@ -161,7 +161,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               type="button"
               variant={mode === 'register' ? 'accent' : 'secondary'}
               size="md"
-              label="Create Account"
+              label="CREATE ACCOUNT"
               aria-pressed={mode === 'register'}
               icon={<UserPlus size={20} strokeWidth={2.4} />}
               onClick={() => { setMode('register'); setError(null); }}
