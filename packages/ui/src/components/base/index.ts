@@ -1,4 +1,5 @@
 export * from './BaseButton.js';
+export * from './iconOnlyButtonPolicy.js';
 export * from './BaseInput.js';
 export * from './BaseTextarea.js';
 export * from './BaseSelect.js';
