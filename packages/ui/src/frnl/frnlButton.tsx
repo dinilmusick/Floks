@@ -7,6 +7,7 @@ import { defineFrnlComponent } from '@ultrst-armada/frnlts';
 import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from './store.js';
 import { useBottomStrip } from '../components/bottom-strip/index.js';
+import { FallbackIconGlyph, useIconOnlyButtonPolicy } from '../components/base/iconOnlyButtonPolicy.js';
 
 export type FrnlButtonVariant =
   | 'primary'
@@ -30,6 +31,11 @@ export interface FrnlButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
   isActive?: boolean;
   loading?: boolean;
   icon?: React.ReactNode;
+  /**
+   * Explicit override allowing inline text inside the button when strictly necessary.
+   * Defaults to false (icon-only). Emits a warning whenever enabled.
+   */
+  allowTextLabel?: boolean;
 }
 
 export const frnlButtonDefinition = defineFrnlComponent({
@@ -150,6 +156,7 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
   isActive = false,
   loading = false,
   icon,
+  allowTextLabel = false,
   disabled = false,
   children,
   onClick,
@@ -159,10 +166,23 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
   onBlur,
   className = '',
   style,
+  title,
+  'aria-label': ariaLabel,
   ...rest
 }) => {
   const store = useFloksFrnlStore();
   const { setInspectionText } = useBottomStrip();
+  const policy = useIconOnlyButtonPolicy({
+    componentName: 'frnlButton',
+    allowTextLabel,
+    label,
+    tooltip,
+    title,
+    ariaLabel,
+    icon,
+    children,
+    loading,
+  });
   const generatedId = useId().replace(/[:/]/g, '');
   const componentId = id ?? `frnlButton.${label ? label.toLowerCase().replace(/[^a-z0-9]/g, '-') : generatedId}`;
 
@@ -195,16 +215,15 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
   });
 
   const handleHoverStart = (e: React.MouseEvent<HTMLButtonElement>) => {
-    onMouseEnter?.(e);
-    const effLabel = label || tooltip || (typeof children === 'string' ? children : undefined);
-    if (effLabel || description) {
-      setInspectionText(effLabel || null, description || null);
+    if (policy.effectiveLabel || description) {
+      setInspectionText(policy.effectiveLabel || null, description || null);
     }
+    onMouseEnter?.(e);
   };
 
   const handleHoverEnd = (e: React.MouseEvent<HTMLButtonElement>) => {
-    onMouseLeave?.(e);
     setInspectionText(null);
+    onMouseLeave?.(e);
   };
 
   return (
@@ -213,6 +232,10 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
       id={componentId}
       type={rest.type ?? 'button'}
       disabled={disabled || loading}
+      aria-label={ariaLabel || policy.effectiveLabel}
+      data-skipo-tip={(rest as Record<string, unknown>)['data-skipo-tip'] as string | undefined || policy.effectiveLabel}
+      data-skipo-icon-only={policy.renderInlineText ? undefined : 'true'}
+      data-skipo-text-label-override={policy.isOverride ? 'true' : undefined}
       data-frnl-component="frnlButton"
       data-frnl-state={frnl.state}
       onClick={(e) => {
@@ -222,13 +245,12 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
       onMouseEnter={handleHoverStart}
       onMouseLeave={handleHoverEnd}
       onFocus={(e) => {
+        if (policy.effectiveLabel || description) setInspectionText(policy.effectiveLabel || null, description || null);
         onFocus?.(e);
-        const effLabel = label || tooltip || (typeof children === 'string' ? children : undefined);
-        if (effLabel || description) setInspectionText(effLabel || null, description || null);
       }}
       onBlur={(e) => {
-        onBlur?.(e);
         setInspectionText(null);
+        onBlur?.(e);
       }}
       className={`inline-flex items-center justify-center font-mono font-bold uppercase tracking-wider border rounded transition-all duration-150 select-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] ${SIZE_CLASSES[size]} ${className}`}
       style={{
@@ -242,7 +264,9 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
       ) : icon ? (
         <span className="shrink-0 flex items-center justify-center">{icon}</span>
       ) : null}
-      {children ? <span>{children}</span> : label ? <span>{label}</span> : null}
+      {policy.renderInlineText
+        ? (children ? <span>{children}</span> : label ? <span>{label}</span> : null)
+        : (policy.strippedChildren ?? (policy.needsFallbackIcon ? <FallbackIconGlyph /> : null))}
     </button>
   );
 };

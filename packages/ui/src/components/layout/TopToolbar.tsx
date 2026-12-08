@@ -33,7 +33,7 @@ export const TopToolbar = forwardRef<HTMLElement, TopToolbarProps>(({
   activeTabId,
   onSelectTab,
   actions,
-  iconOnly,
+  iconOnly = true,
   className = '',
   ...props
 }, ref) => {
@@ -92,13 +92,15 @@ export const TopToolbar = forwardRef<HTMLElement, TopToolbarProps>(({
         >
           {tabs.map((tab) => {
             const isActive = tab.id === activeTabId;
-            const shouldHideLabel = tab.hideLabel ?? (iconOnly ?? Boolean(tab.icon));
-            const isIconOnlyTab = Boolean(shouldHideLabel && tab.icon);
+            const shouldHideLabel = tab.hideLabel ?? iconOnly;
+            const isIconOnlyTab = Boolean(shouldHideLabel);
             return (
               <BaseTooltip key={tab.id} content={`SWITCH VIEW: ${tab.label.toUpperCase()}`}>
                 <BaseButton
                   role="tab"
                   size="sm"
+                  label={tab.label}
+                  allowTextLabel={!isIconOnlyTab}
                   aria-label={tab.label}
                   aria-selected={isActive}
                   disabled={tab.disabled}

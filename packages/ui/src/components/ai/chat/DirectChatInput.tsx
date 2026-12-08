@@ -41,7 +41,7 @@ export const DirectChatInput: React.FC<DirectChatInputProps> = ({
   return (
     <div className="p-3 border-t border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono text-xs">
       <div className="flex items-center justify-between pb-2">
-        <div className="flex items-center gap-2">{toolsSlot}{onReportBug && <BaseButton size="sm" variant="ghost" onClick={() => content.trim() && onReportBug(content.trim())} disabled={disabled || !content.trim()} title="Report bug"><Bug size={13} /> Report bug</BaseButton>}</div>
+        <div className="flex items-center gap-2">{toolsSlot}{onReportBug && <BaseButton size="sm" variant="ghost" onClick={() => content.trim() && onReportBug(content.trim())} disabled={disabled || !content.trim()} label="Report bug" icon={<Bug size={13} />} />}</div>
       </div>
 
       <div className="flex items-end gap-2">
