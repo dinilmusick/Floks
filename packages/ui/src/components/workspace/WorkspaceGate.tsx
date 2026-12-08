@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { LogOut, ArrowLeft } from 'lucide-react';
+import { BaseButton } from '../base/BaseButton.js';
 import { WorkspaceTilesMenu, type WorkspaceRecord } from './WorkspaceTilesMenu.js';
 import { type WorkspaceStorageService, type WorkspaceCreateInput, type WorkspaceStorageOption, type WorkspaceCreateDialogVisibility } from './WorkspaceCreateDialog.js';
 
@@ -82,22 +83,24 @@ export const WorkspaceGate: React.FC<WorkspaceGateProps> = ({
           </div>
           <div className="flex items-center gap-2">
             {canClose && onClose && (
-              <button
+              <BaseButton
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={onClose}
-                className="h-8 px-3 border border-[var(--skipo-border-color,#1e293b)] hover:border-[var(--skipo-accent,#f59e0b)] text-[var(--skipo-text-muted)] hover:text-[var(--skipo-text)] text-[10px] font-black flex items-center gap-1.5 transition-colors"
-              >
-                <ArrowLeft size={13} /> BACK TO APP
-              </button>
+                label="Back to app"
+                icon={<ArrowLeft size={18} strokeWidth={2.4} />}
+              />
             )}
             {onLogout && (
-              <button
+              <BaseButton
                 type="button"
+                variant="danger"
+                size="md"
                 onClick={onLogout}
-                className="h-8 px-3 border border-red-500/60 hover:bg-red-950/20 text-red-300 text-[10px] font-black flex items-center gap-1.5 transition-colors"
-              >
-                <LogOut size={12} /> LOGOUT
-              </button>
+                label="Logout"
+                icon={<LogOut size={18} strokeWidth={2.4} />}
+              />
             )}
           </div>
         </header>
