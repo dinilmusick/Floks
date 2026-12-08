@@ -184,7 +184,7 @@ export const frnlButton: React.FC<FrnlButtonProps> = ({
     loading,
   });
   const generatedId = useId().replace(/[:/]/g, '');
-  const componentId = id ?? `frnlButton.${(label || policy.effectiveLabel) ? (label || policy.effectiveLabel)!.toLowerCase().replace(/[^a-z0-9]/g, '-') : generatedId}`;
+  const componentId = id ?? `frnlButton.${label ? label.toLowerCase().replace(/[^a-z0-9]/g, '-') : generatedId}`;
 
   const resolvedState = disabled
     ? 'disabled'
