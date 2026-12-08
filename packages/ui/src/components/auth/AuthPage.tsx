@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { LogIn, UserPlus, Eye, EyeOff, Shield, ArrowRight, AlertCircle } from 'lucide-react';
+import { LogIn, UserPlus, Eye, EyeOff, Shield, ArrowRight, AlertCircle, UserRound } from 'lucide-react';
 import { GoogleSignInButton } from './GoogleSignInButton.js';
+import { BaseButton } from '../base/BaseButton.js';
 import { defineFrnlComponent } from '@ultrst-armada/frnlts';
 import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from '../../frnl/store.js';
@@ -131,13 +132,41 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <span className="ml-2 text-[10px] text-[var(--skipo-text-muted)] tracking-tight">{appSubtitle}</span>
           </div>
         </div>
-        {onSwitchToAdmin && <button type="button" onClick={onSwitchToAdmin} className="px-3 py-1.5 text-[10px] font-black border-2 border-[var(--skipo-accent)] text-[var(--skipo-accent)] flex items-center gap-1.5"><Shield size={13} /> ADMIN <ArrowRight size={13} /></button>}
+        {onSwitchToAdmin && (
+          <BaseButton
+            type="button"
+            variant="secondary"
+            size="md"
+            label="Admin"
+            icon={<Shield size={18} strokeWidth={2.4} />}
+            onClick={onSwitchToAdmin}
+            className="h-9 w-9 p-0 border-2 border-[var(--skipo-accent)] text-[var(--skipo-accent)] flex items-center justify-center"
+          />
+        )}
       </header>
       <main className="flex-1 flex items-center justify-center p-4 overflow-auto">
         <div className="w-full max-w-md border-2 border-[var(--skipo-border-color)] bg-[var(--skipo-surface)] shadow-[6px_6px_0px_var(--skipo-border-color)] p-6 my-auto">
           <div className="grid grid-cols-2 gap-2 mb-5">
-            <button type="button" onClick={() => { setMode('login'); setError(null); }} className={`py-2 text-[10px] font-black border-2 transition-all cursor-pointer select-none flex items-center justify-center gap-1.5 rounded-sm ${mode === 'login' ? 'bg-[var(--skipo-accent)] text-[var(--skipo-accent-fg,#000000)] border-[var(--skipo-accent)] shadow-[2px_2px_0px_var(--skipo-border-color)]' : 'bg-[var(--skipo-surface)] text-[var(--skipo-text-muted)] border-[var(--skipo-border-color)] hover:text-[var(--skipo-text)] hover:bg-[var(--skipo-surface-hover)]'}`}><LogIn size={13} /> SIGN IN</button>
-            <button type="button" onClick={() => { setMode('register'); setError(null); }} className={`py-2 text-[10px] font-black border-2 transition-all cursor-pointer select-none flex items-center justify-center gap-1.5 rounded-sm ${mode === 'register' ? 'bg-[var(--skipo-accent)] text-[var(--skipo-accent-fg,#000000)] border-[var(--skipo-accent)] shadow-[2px_2px_0px_var(--skipo-border-color)]' : 'bg-[var(--skipo-surface)] text-[var(--skipo-text-muted)] border-[var(--skipo-border-color)] hover:text-[var(--skipo-text)] hover:bg-[var(--skipo-surface-hover)]'}`}><UserPlus size={13} /> CREATE ACCOUNT</button>
+            <BaseButton
+              type="button"
+              variant={mode === 'login' ? 'accent' : 'secondary'}
+              size="md"
+              label="Sign In"
+              aria-pressed={mode === 'login'}
+              icon={<LogIn size={20} strokeWidth={2.4} />}
+              onClick={() => { setMode('login'); setError(null); }}
+              className={`h-10 w-full border-2 transition-all cursor-pointer select-none flex items-center justify-center rounded-sm ${mode === 'login' ? 'bg-[var(--skipo-accent)] text-[var(--skipo-accent-fg,#000000)] border-[var(--skipo-accent)] shadow-[2px_2px_0px_var(--skipo-border-color)]' : 'bg-[var(--skipo-surface)] text-[var(--skipo-text-muted)] border-[var(--skipo-border-color)] hover:text-[var(--skipo-text)] hover:bg-[var(--skipo-surface-hover)]'}`}
+            />
+            <BaseButton
+              type="button"
+              variant={mode === 'register' ? 'accent' : 'secondary'}
+              size="md"
+              label="Create Account"
+              aria-pressed={mode === 'register'}
+              icon={<UserPlus size={20} strokeWidth={2.4} />}
+              onClick={() => { setMode('register'); setError(null); }}
+              className={`h-10 w-full border-2 transition-all cursor-pointer select-none flex items-center justify-center rounded-sm ${mode === 'register' ? 'bg-[var(--skipo-accent)] text-[var(--skipo-accent-fg,#000000)] border-[var(--skipo-accent)] shadow-[2px_2px_0px_var(--skipo-border-color)]' : 'bg-[var(--skipo-surface)] text-[var(--skipo-text-muted)] border-[var(--skipo-border-color)] hover:text-[var(--skipo-text)] hover:bg-[var(--skipo-surface-hover)]'}`}
+            />
           </div>
           {error && <div className="mb-4 p-3 border-2 border-red-500/80 bg-red-950/30 text-red-300 text-xs flex items-center gap-2"><AlertCircle size={14} />{error}</div>}
           <form onSubmit={submit} className="space-y-3">
@@ -149,7 +178,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <div>
               {React.createElement(frnlTextInput, { id: componentId + '.password', label: 'Password', value: password, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value), type: showPassword ? 'text' : 'password', autoComplete: mode === 'login' ? 'current-password' : 'new-password', trailingIcon: <button type="button" aria-label="Toggle password visibility" onClick={() => setShowPassword((v) => !v)}>{showPassword ? <EyeOff size={13} /> : <Eye size={13} />}</button> })}
             </div>
-            {React.createElement(frnlButton, { type: 'submit', disabled: loading, loading, variant: 'accent', size: 'lg', className: 'w-full', icon: <ArrowRight size={13} /> }, mode === 'login' ? 'SIGN IN' : 'CREATE ACCOUNT')}
+            {React.createElement(frnlButton, { type: 'submit', disabled: loading, loading, variant: 'accent', size: 'lg', className: 'w-full h-11', label: mode === 'login' ? 'SIGN IN' : 'CREATE ACCOUNT', icon: <ArrowRight size={20} strokeWidth={2.5} /> })}
           </form>
           {onGoogleSignIn && enableGoogleSignIn && (
             <>
@@ -180,7 +209,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
           {onContinueAsGuest && (
             <>
-              <button type="button" onClick={onContinueAsGuest} disabled={loading} className="mt-3 w-full py-2 text-[10px] font-black border-2 border-[var(--skipo-border-color)] text-[var(--skipo-text-muted)] bg-[var(--skipo-surface)] hover:text-[var(--skipo-text)] hover:bg-[var(--skipo-surface-hover)] transition-all cursor-pointer select-none rounded-sm">CONTINUE AS GUEST</button>
+              <BaseButton
+                type="button"
+                variant="secondary"
+                size="md"
+                label="Continue as Guest"
+                icon={<UserRound size={19} strokeWidth={2.4} />}
+                onClick={onContinueAsGuest}
+                disabled={loading}
+                className="mt-3 w-full h-10 border-2 border-[var(--skipo-border-color)] text-[var(--skipo-text-muted)] bg-[var(--skipo-surface)] hover:text-[var(--skipo-text)] hover:bg-[var(--skipo-surface-hover)] transition-all cursor-pointer select-none rounded-sm flex items-center justify-center"
+              />
             </>
           )}
           {(footerText === undefined || footerText.length > 0) && (
