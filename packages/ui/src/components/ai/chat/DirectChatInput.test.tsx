@@ -7,14 +7,14 @@ describe('DirectChatInput bug reporting & chat behaviour', () => {
     const onReportBug = vi.fn();
     render(<DirectChatInput onSendMessage={vi.fn()} onReportBug={onReportBug} />);
     fireEvent.change(screen.getByPlaceholderText(/Type a prompt/), { target: { value: 'Save button is broken' } });
-    fireEvent.click(screen.getByTitle('Report bug'));
+    fireEvent.click(screen.getByRole('button', { name: 'Report bug' }));
     expect(onReportBug).toHaveBeenCalledWith('Save button is broken');
   });
 
   it('disables report bug button when composer text is empty', () => {
     const onReportBug = vi.fn();
     render(<DirectChatInput onSendMessage={vi.fn()} onReportBug={onReportBug} />);
-    const reportBtn = screen.getByTitle('Report bug');
+    const reportBtn = screen.getByRole('button', { name: 'Report bug' });
     expect(reportBtn).toBeDisabled();
     fireEvent.click(reportBtn);
     expect(onReportBug).not.toHaveBeenCalled();
@@ -24,7 +24,7 @@ describe('DirectChatInput bug reporting & chat behaviour', () => {
     const onReportBug = vi.fn();
     render(<DirectChatInput onSendMessage={vi.fn()} onReportBug={onReportBug} disabled={true} />);
     const textarea = screen.getByPlaceholderText(/Type a prompt/);
-    const reportBtn = screen.getByTitle('Report bug');
+    const reportBtn = screen.getByRole('button', { name: 'Report bug' });
     expect(textarea).toBeDisabled();
     expect(reportBtn).toBeDisabled();
   });
@@ -43,6 +43,6 @@ describe('DirectChatInput bug reporting & chat behaviour', () => {
 
   it('does not render report bug action when onReportBug is omitted', () => {
     render(<DirectChatInput onSendMessage={vi.fn()} />);
-    expect(screen.queryByTitle('Report bug')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report bug' })).toBeNull();
   });
 });
