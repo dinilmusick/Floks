@@ -37,7 +37,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   href,
   disabled = false,
   loading = false,
-  label = 'Continue with Google',
+  label = 'CONTINUE WITH GOOGLE',
   className = '',
 }) => {
   const { setInspectionText } = useBottomStrip();
