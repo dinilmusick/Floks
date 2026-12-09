@@ -29,7 +29,45 @@ export interface UniversalSocketDefinition {[key:string]:any}
 export interface BaseViewWindow {[key:string]:any}
 export interface UIAuthoringValidation {[key:string]:any}
 export class BaseNode { [key:string]:any; constructor(props:Record<string,any>={}){Object.assign(this,props)} }
-export class GraphNodeParent extends BaseNode { static calculateConstrainedSocketOffset(node:any,_socketId:string,isOutput:boolean,index:number,total:number,clearance=14){const w=Number(node.width??node.size?.width??150)/2;const h=Number(node.height??node.size?.height??100);const pitch=Math.min(40,Math.max(60,h*2-40)/Math.max(1,total));return{x:isOutput?w+clearance:-w-clearance,y:(index-(Math.max(1,total)-1)/2)*pitch}} }
+const FLOKS_COORD_SCALE = 40;
+function resolveSocketNudge(node: any, socketId: string, isOutput: boolean): { x: number; y: number } {
+  const fromMap = node?.socketOffsets?.[socketId];
+  if (fromMap && (typeof fromMap.x === 'number' || typeof fromMap.y === 'number')) {
+    return { x: Number(fromMap.x ?? 0), y: Number(fromMap.y ?? 0) };
+  }
+  const list = isOutput ? (node?.outputs ?? []) : (node?.inputs ?? []);
+  const match = list.find((s: any) => (s.socketId ?? s.id) === socketId);
+  if (match?.offset && (typeof match.offset.x === 'number' || typeof match.offset.y === 'number')) {
+    return { x: Number(match.offset.x ?? 0), y: Number(match.offset.y ?? 0) };
+  }
+  return { x: 0, y: 0 };
+}
+function getNode2DCenter(node: any): { x: number; y: number } {
+  const p = node?.position;
+  if (Array.isArray(p)) {
+    return { x: Number(p[0] ?? 0) * FLOKS_COORD_SCALE, y: Number(p[2] ?? p[1] ?? 0) * FLOKS_COORD_SCALE };
+  }
+  return { x: Number(p?.x ?? 0), y: Number(p?.y ?? 0) };
+}
+export class GraphNodeParent extends BaseNode {
+  static calculateConstrainedSocketOffset(node: any, socketId: string, isOutput: boolean, index: number, total: number, clearance = 14) {
+    const halfW = Number(node?.width ?? node?.size?.width ?? 150) / 2;
+    const h = Number(node?.height ?? node?.size?.height ?? 100);
+    const halfH = h / 2;
+    const pitch = Math.min(40, Math.max(60, h * 2 - 40) / Math.max(1, total));
+    const effectiveClearance = Math.max(12, clearance);
+    const baseX = isOutput ? halfW + effectiveClearance : -halfW - effectiveClearance;
+    const baseY = (index - (Math.max(1, total) - 1) / 2) * pitch;
+    const nudge = resolveSocketNudge(node, socketId, isOutput);
+    let x = baseX + nudge.x;
+    const y = baseY + nudge.y;
+    const minMargin = 4;
+    if (x > -halfW - minMargin && x < halfW + minMargin && y > -halfH - minMargin && y < halfH + minMargin) {
+      x = isOutput ? halfW + Math.max(minMargin, effectiveClearance / 2) : -halfW - Math.max(minMargin, effectiveClearance / 2);
+    }
+    return { x, y };
+  }
+}
 export class GraphWireParent { [key:string]:any; constructor(props:Record<string,any>={}){Object.assign(this,props)} }
 export const SIGNAL_TYPES={AUDIO_STEREO:{colorStr:'#00ffff'},AUDIO_MONO:{colorStr:'#38bdf8'},AUDIO_PACKET:{colorStr:'#818cf8'},TRIGGER:{colorStr:'#eab308'},MIDI_STREAM:{colorStr:'#ec4899'},MIDI_PACKET:{colorStr:'#f43f5e'},CURVE_STREAM:{colorStr:'#10b981'},CURVE_PACKET:{colorStr:'#34d399'},COMPONENT:{colorStr:'#a855f7'},trigger:{colorStr:'#eab308'}} as const;
 export function canvasToScreen(x:number,y:number,v:ViewportState){return{x:x*v.zoom+v.panX,y:y*v.zoom+v.panY}}
@@ -42,7 +80,74 @@ export const getBeamPoints=(n:{x:number;y:number},bw=5,hw=1.2)=>{const vx=-n.x,v
 export function describeSvgArc(x1:number,y1:number,x2:number,y2:number,r:number){return 'M '+x1+' '+y1+' A '+r+' '+r+' 0 0 1 '+x2+' '+y2}
 export function getNodeSockets(n:SpaceNode):NodeSocketsResult{return{inputs:(n.inputs??[]).map((s:any)=>({...s,socketId:s.socketId??s.id})),outputs:(n.outputs??[]).map((s:any)=>({...s,socketId:s.socketId??s.id}))}}
 export class ConnectionRuleStore {private static ready=false;private static defs=new Map<string,NodeDefinition>();static isInitialized(){return this.ready}static initializeDefaults(){this.ready=true}static registerNodeType(d:NodeDefinition){this.defs.set(d.type,d)}static getNodeType(t:string){return this.defs.get(t)}static listNodeTypes(){return[...this.defs.values()]}static getCompatibleNodeTypes(source:any,defs?:NodeDefinition[]){const all=defs??[...this.defs.values()];return all.filter(d=>(source.direction==='OUTPUT'?d.inputs:d.outputs)?.some((s:any)=>!source.dataType||source.dataType==='ANY'||!s.dataType||s.dataType==='ANY'||s.dataType===source.dataType))}static canConnect(a:any,b:any){if(a.direction===b.direction)return false;if(a.dataType==='ANY'||b.dataType==='ANY')return true;return !a.dataType||!b.dataType||a.dataType===b.dataType}}
-export class MagneticGraphManager {private landmarks:Landmark[]=[];constructor(public cutoffDistance=320){}computeTraces(nodes:SpaceNode[]):Trace[]{const out:Trace[]=[];for(let i=0;i<nodes.length;i++)for(let j=0;j<nodes.length;j++){if(i===j)continue;const a:any=nodes[i],b:any=nodes[j],ap=a.position,bp=b.position;const ax=Array.isArray(ap)?Number(ap[0]):Number(ap.x),ay=Array.isArray(ap)?Number(ap[2]??ap[1]):Number(ap.y),bx=Array.isArray(bp)?Number(bp[0]):Number(bp.x),by=Array.isArray(bp)?Number(bp[2]??bp[1]):Number(bp.y),d=Math.hypot(ax-bx,ay-by);if(d>this.cutoffDistance)continue;const ao=(a.outputs??[])[0],bi=(b.inputs??[])[0];if(!ao||!bi)continue;out.push({id:'trace-'+a.id+'-'+b.id,sourceNodeId:a.id,targetNodeId:b.id,sourceHandleId:ao.socketId??ao.id,targetHandleId:bi.socketId??bi.id,wireType:ao.signalType??'DEFAULT',spatialScore:d})}return out}resolveAutoSolidification(nodes:SpaceNode[],traces:Trace[],connections:NodeConnection[]){return traces.filter(t=>!connections.some(c=>c.fromNodeId===t.sourceNodeId&&c.toNodeId===t.targetNodeId))}saveLandmark(name:string,camera:any){const lm:any={id:'landmark-'+Date.now(),name,camera:{...camera}};this.landmarks.push(lm);return lm}getLandmarks(){return[...this.landmarks]}}
+export class MagneticGraphManager {
+  private landmarks: Landmark[] = [];
+  constructor(public cutoffDistance = 320) {}
+  computeTraces(nodes: SpaceNode[]): Trace[] {
+    const out: Trace[] = [];
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = 0; j < nodes.length; j++) {
+        if (i === j) continue;
+        const a: any = nodes[i];
+        const b: any = nodes[j];
+        const aCenter = getNode2DCenter(a);
+        const bCenter = getNode2DCenter(b);
+        const aClearance = a.type === 'arrangement' || a.type === 'code' ? 16 : 14;
+        const bClearance = b.type === 'arrangement' || b.type === 'code' ? 16 : 14;
+        const aOutputs = getNodeSockets(a).outputs;
+        const bInputs = getNodeSockets(b).inputs;
+        for (let oi = 0; oi < aOutputs.length; oi++) {
+          const ao: any = aOutputs[oi];
+          const aoId = ao.socketId ?? ao.id;
+          const aoOff = GraphNodeParent.calculateConstrainedSocketOffset(a, aoId, true, oi, aOutputs.length, aClearance);
+          const p1x = aCenter.x + aoOff.x;
+          const p1y = aCenter.y + aoOff.y;
+          for (let ii = 0; ii < bInputs.length; ii++) {
+            const bi: any = bInputs[ii];
+            const biId = bi.socketId ?? bi.id;
+            const compatible = ConnectionRuleStore.canConnect(
+              { direction: 'OUTPUT', dataType: String(ao.dataType ?? ao.signalType ?? 'ANY').toUpperCase() },
+              { direction: 'INPUT', dataType: String(bi.dataType ?? bi.signalType ?? 'ANY').toUpperCase() }
+            );
+            if (!compatible) continue;
+            const biOff = GraphNodeParent.calculateConstrainedSocketOffset(b, biId, false, ii, bInputs.length, bClearance);
+            const p2x = bCenter.x + biOff.x;
+            const p2y = bCenter.y + biOff.y;
+            const d = Math.hypot(p1x - p2x, p1y - p2y);
+            if (d > this.cutoffDistance) continue;
+            out.push({
+              id: `trace-${a.id}:${aoId}->${b.id}:${biId}`,
+              sourceNodeId: a.id,
+              targetNodeId: b.id,
+              sourceHandleId: aoId,
+              targetHandleId: biId,
+              wireType: ao.signalType ?? ao.dataType ?? 'DEFAULT',
+              spatialScore: d,
+            });
+          }
+        }
+      }
+    }
+    return out.sort((x, y) => x.spatialScore - y.spatialScore);
+  }
+  resolveAutoSolidification(_nodes: SpaceNode[], traces: Trace[], connections: NodeConnection[]) {
+    return traces.filter((t) => !connections.some((c) => {
+      if (c.fromNodeId !== t.sourceNodeId || c.toNodeId !== t.targetNodeId) return false;
+      const fromSock = c.fromSocketId || c.fromPort;
+      const toSock = c.toSocketId || c.toPort;
+      if (!fromSock && !toSock) return true;
+      return (!fromSock || fromSock === t.sourceHandleId) && (!toSock || toSock === t.targetHandleId);
+    }));
+  }
+  saveLandmark(name: string, camera: any) {
+    const lm: any = { id: 'landmark-' + Date.now(), name, camera: { ...camera } };
+    this.landmarks.push(lm);
+    return lm;
+  }
+  getLandmarks() {
+    return [...this.landmarks];
+  }
+}
 export class GhostStore {private static instance=new GhostStore();ghostNodes:any[]=[];ghostTraces:any[]=[];selectedNodeIds:string[]=[];scenarioIndex=0;hoveredGhostId:string|null=null;isActive=false;private listeners=new Set<()=>void>();static getInstance(){return this.instance}subscribe(cb:()=>void){this.listeners.add(cb);return()=>{this.listeners.delete(cb)}}private emit(){this.listeners.forEach(cb=>cb())}setPredictions(nodes:any[],traces:any[],selected:string[]){this.ghostNodes=nodes;this.ghostTraces=traces;this.selectedNodeIds=selected;this.isActive=nodes.length>0;this.emit()}getActiveGhostNodes(){return this.ghostNodes}getActiveGhostTraces(){return this.ghostTraces}setHoveredGhostId(id:string|null){this.hoveredGhostId=id;this.emit()}cycleScenario(count=3){this.scenarioIndex=(this.scenarioIndex+1)%Math.max(1,count);this.emit()}clear(){this.ghostNodes=[];this.ghostTraces=[];this.isActive=false;this.emit()}}
 export function inferGhostNodes(nodes:GraphNode[],defs:NodeDefinition[],options:{scenarioCount:number}){return defs.slice(0,Math.max(1,options.scenarioCount)).map((d,i)=>({id:'ghost-'+d.type+'-'+i,nodeType:d.type,label:d.label,position:{x:(nodes[0]?.position?.x??0)+(i+1)*220,y:nodes[0]?.position?.y??0},size:{width:150,height:100},inputs:d.inputs??[],outputs:d.outputs??[],sourceNodeId:nodes[0]?.id??'',socketMappings:[]}))}
 export function resolveGhostLayout(ghosts:any[],_nodes:GraphNode[],_defs:NodeDefinition[]){return ghosts}
