@@ -32,7 +32,47 @@ export interface PredictiveGhostNode{id:string;parentNodeId:string;parentSocketI
 export interface PredictiveTrace{id:string;ghostNodeId:string;sourceNodeId:string;sourceHandleId:string;targetNodeId:string;targetHandleId:string;wireType:string;isFromGhostToParent:boolean;color:string}
 export interface PredictiveSelectionResult{ghostNodes:PredictiveGhostNode[];traces:PredictiveTrace[];selectedNodesWithGhosts:Map<string,PredictiveGhostNode[]>}
 export const SIGNAL_TYPES:Record<string,{colorStr:string}>={audio_stereo:{colorStr:'#00ffff'},audio_mono:{colorStr:'#38bdf8'},audio_packet:{colorStr:'#818cf8'},trigger:{colorStr:'#eab308'},midi_stream:{colorStr:'#ec4899'},midi_packet:{colorStr:'#f43f5e'},curve_stream:{colorStr:'#10b981'},curve_packet:{colorStr:'#34d399'},component:{colorStr:'#a855f7'},AUDIO:{colorStr:'#38bdf8'},MIDI:{colorStr:'#ec4899'},TRIGGER:{colorStr:'#eab308'},DATA:{colorStr:'#10b981'},DEFAULT:{colorStr:'#60a5fa'}};
-export class GraphNodeParent{static calculateConstrainedSocketOffset(node:SpaceNode,_socketId:string,isOutput:boolean,index:number,total:number,clearance=14){const w=node.width??180,h=node.height??120,c=Math.max(1,total),pitch=Math.min(40,Math.max(60,h-40)/c);return{x:isOutput?w/2+Math.max(12,clearance):-w/2-Math.max(12,clearance),y:c===1?0:-((c-1)*pitch)/2+index*pitch}}}
+const FLOKS_COORD_SCALE = 40;
+function resolveSocketNudge(node: SpaceNode, socketId: string, isOutput: boolean): { x: number; y: number } {
+  const fromMap = node.socketOffsets?.[socketId];
+  if (fromMap && (typeof fromMap.x === 'number' || typeof fromMap.y === 'number')) {
+    return { x: Number(fromMap.x ?? 0), y: Number(fromMap.y ?? 0) };
+  }
+  const list = isOutput ? (node.outputs ?? []) : (node.inputs ?? []);
+  const match = list.find((s) => (s.socketId ?? s.id) === socketId);
+  if (match?.offset && (typeof match.offset.x === 'number' || typeof match.offset.y === 'number')) {
+    return { x: Number(match.offset.x ?? 0), y: Number(match.offset.y ?? 0) };
+  }
+  return { x: 0, y: 0 };
+}
+function getNode2DCenter(node: SpaceNode): { x: number; y: number } {
+  const p = node.position as any;
+  if (Array.isArray(p)) {
+    return { x: Number(p[0] ?? 0) * FLOKS_COORD_SCALE, y: Number(p[2] ?? p[1] ?? 0) * FLOKS_COORD_SCALE };
+  }
+  return { x: Number(p?.x ?? 0), y: Number(p?.y ?? 0) };
+}
+export class GraphNodeParent {
+  static calculateConstrainedSocketOffset(node: SpaceNode, socketId: string, isOutput: boolean, index: number, total: number, clearance = 14) {
+    const w = node.width ?? 180;
+    const h = node.height ?? 120;
+    const halfW = w / 2;
+    const halfH = h / 2;
+    const c = Math.max(1, total);
+    const pitch = Math.min(40, Math.max(60, h - 40) / c);
+    const effectiveClearance = Math.max(12, clearance);
+    const baseX = isOutput ? halfW + effectiveClearance : -halfW - effectiveClearance;
+    const baseY = c === 1 ? 0 : -((c - 1) * pitch) / 2 + index * pitch;
+    const nudge = resolveSocketNudge(node, socketId, isOutput);
+    let x = baseX + nudge.x;
+    const y = baseY + nudge.y;
+    const minMargin = 4;
+    if (x > -halfW - minMargin && x < halfW + minMargin && y > -halfH - minMargin && y < halfH + minMargin) {
+      x = isOutput ? halfW + Math.max(minMargin, effectiveClearance / 2) : -halfW - Math.max(minMargin, effectiveClearance / 2);
+    }
+    return { x, y };
+  }
+}
 export function getNodeSockets(node:SpaceNode):NodeSocketsResult{const f=(s:Socket):NodeSocketDescriptor=>({...s,socketId:s.socketId??s.id,nodeId:node.id});return{inputs:(node.inputs??[]).map(f),outputs:(node.outputs??[]).map(f)}}
 export function calculateSocketCoordinates(baseY:number,o:{cardWidth:number;cardHeight?:number;isOutput:boolean;clearance?:number;nudge?:{x:number;y:number}}){const c=Math.max(12,o.clearance??14),n=o.nudge??{x:0,y:0},w=o.cardWidth/2,b=o.isOutput?w+c:-w-c;return{baseX:b,effectiveX:b+n.x,effectiveY:baseY+n.y,nudge:n}}
 export function getBeamPoints(n:{x:number;y:number},baseW=5,headW=1.2){const vx=-n.x,vy=-n.y,d=Math.hypot(vx,vy);if(d<1)return'';const px=-vy/d,py=vx/d;return`${-px*headW},${-py*headW} ${px*headW},${py*headW} ${vx+px*baseW},${vy+py*baseW} ${vx-px*baseW},${vy-py*baseW}`}
@@ -50,6 +90,74 @@ export function resolveGhostLayout(cs:GhostCandidate[],nodes:GraphNode[],defs:No
 export function buildGhostTraces(gs:GhostNodeRecord[],nodes:GraphNode[]):GhostTraceRecord[]{const m=new Map(nodes.map(n=>[n.id,n])),out:GhostTraceRecord[]=[];for(const g of gs){const s=m.get(g.sourceNodeId);if(!s)continue;for(const x of g.socketMappings)out.push({id:'trace-'+g.id+'-'+x.sourceSocketId,sourceNodeId:s.id,sourceSocketId:x.sourceSocketId,targetGhostNodeId:g.id,targetSocketId:x.targetSocketId,wireType:x.wireType,scenarioIndex:g.scenarioIndex,pathD:'M '+(s.position.x+(s.width??180))+','+s.position.y+' L '+g.position.x+','+g.position.y})}return out}
 export function computePredictiveGraph(nodes:SpaceNode[],connections:NodeConnection[],scenarioIndex=0):PredictiveSelectionResult{const ghosts:PredictiveGhostNode[]=[],traces:PredictiveTrace[]=[],map=new Map<string,PredictiveGhostNode[]>();const connected=new Set(connections.map(c=>c.fromNodeId+':'+c.toNodeId));for(const p of nodes){const cs=nodes.filter(c=>c.id!==p.id&&c.type!==p.type).slice(0,2),pg:PredictiveGhostNode[]=[];cs.forEach((c,i)=>{const side=i%2===0?1:-1,id='ghost-'+p.id+'-'+c.id+'-'+scenarioIndex+'-'+i,w=SIGNAL_TYPES[signalType(c.type)]?.colorStr??SIGNAL_TYPES.DEFAULT.colorStr;if(connected.has(p.id+':'+c.id))return;const g:PredictiveGhostNode={id,parentNodeId:p.id,parentSocketId:'predictive-'+(side>0?'output':'input'),parentSocketPolarity:side>0?'output':'input',parentSocketSignalType:signalType(c.type),parentSocketLabel:side>0?'Output':'Input',archetypeId:c.type,category:'browser',label:c.label??c.name??c.type,description:'Predicted browser-safe graph continuation',iconName:c.type,colorHex:w,badge:'PREDICT',matchingSocketId:'predictive-'+(side>0?'input':'output'),spawnType:{type:c.type},worldPosition:[p.position[0]+side*5,p.position[1],p.position[2]+(i-.5)*2.6],slotIndex:i,candidateIndex:i,totalCandidates:cs.length,prototypeNode:c};pg.push(g);ghosts.push(g);traces.push({id:'ptrace-'+id,ghostNodeId:id,sourceNodeId:side>0?p.id:id,sourceHandleId:'predictive-output',targetNodeId:side>0?id:p.id,targetHandleId:'predictive-input',wireType:signalType(c.type),isFromGhostToParent:side<0,color:w})});if(pg.length)map.set(p.id,pg)}return{ghostNodes:ghosts,traces,selectedNodesWithGhosts:map}}
 function signalType(t:string){const v=t.toUpperCase();return v.includes('AUDIO')?'AUDIO':v.includes('MIDI')?'MIDI':v.includes('TRIGGER')?'TRIGGER':'DATA'}
-export class MagneticGraphManager{private threshold:number;private landmarks:Landmark[]=[];constructor(t=320){this.threshold=t}computeTraces(nodes:SpaceNode[]):Trace[]{const out:Trace[]=[];for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=nodes[i],b=nodes[j],d=Math.hypot(a.position[0]-b.position[0],a.position[2]-b.position[2]);if(d>this.threshold)continue;const x=getNodeSockets(a).outputs[0],y=getNodeSockets(b).inputs[0];if(x&&y)out.push({id:'trace-'+a.id+'-'+b.id,sourceNodeId:a.id,targetNodeId:b.id,sourceHandleId:x.socketId??x.id,targetHandleId:y.socketId??y.id,wireType:x.signalType??x.dataType??'DEFAULT',spatialScore:d})}return out}resolveAutoSolidification(nodes:SpaceNode[],traces:Trace[],connections:NodeConnection[]){return traces.filter(t=>!connections.some(c=>c.fromNodeId===t.sourceNodeId&&c.toNodeId===t.targetNodeId))}saveLandmark(name:string,camera:{x:number;y:number;zoom:number}){const x={id:'landmark-'+Date.now(),name,camera:{...camera}};this.landmarks=[...this.landmarks.filter(l=>l.name!==name),x];return x}getLandmarks(){return[...this.landmarks]}}
+export class MagneticGraphManager {
+  private threshold: number;
+  private landmarks: Landmark[] = [];
+  constructor(t = 320) {
+    this.threshold = t;
+  }
+  computeTraces(nodes: SpaceNode[]): Trace[] {
+    const out: Trace[] = [];
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = 0; j < nodes.length; j++) {
+        if (i === j) continue;
+        const a = nodes[i];
+        const b = nodes[j];
+        const aCenter = getNode2DCenter(a);
+        const bCenter = getNode2DCenter(b);
+        const aClearance = a.type === 'arrangement' || a.type === 'code' ? 16 : 14;
+        const bClearance = b.type === 'arrangement' || b.type === 'code' ? 16 : 14;
+        const aOutputs = getNodeSockets(a).outputs;
+        const bInputs = getNodeSockets(b).inputs;
+        for (let oi = 0; oi < aOutputs.length; oi++) {
+          const x = aOutputs[oi];
+          const xId = x.socketId ?? x.id;
+          const xOff = GraphNodeParent.calculateConstrainedSocketOffset(a, xId, true, oi, aOutputs.length, aClearance);
+          const p1x = aCenter.x + xOff.x;
+          const p1y = aCenter.y + xOff.y;
+          for (let ii = 0; ii < bInputs.length; ii++) {
+            const y = bInputs[ii];
+            const yId = y.socketId ?? y.id;
+            if (!ConnectionRuleStore.canConnect({ dataType: x.signalType ?? x.dataType }, { dataType: y.signalType ?? y.dataType })) {
+              continue;
+            }
+            const yOff = GraphNodeParent.calculateConstrainedSocketOffset(b, yId, false, ii, bInputs.length, bClearance);
+            const p2x = bCenter.x + yOff.x;
+            const p2y = bCenter.y + yOff.y;
+            const d = Math.hypot(p1x - p2x, p1y - p2y);
+            if (d > this.threshold) continue;
+            out.push({
+              id: `trace-${a.id}:${xId}->${b.id}:${yId}`,
+              sourceNodeId: a.id,
+              targetNodeId: b.id,
+              sourceHandleId: xId,
+              targetHandleId: yId,
+              wireType: x.signalType ?? x.dataType ?? 'DEFAULT',
+              spatialScore: d,
+            });
+          }
+        }
+      }
+    }
+    return out.sort((x, y) => x.spatialScore - y.spatialScore);
+  }
+  resolveAutoSolidification(_nodes: SpaceNode[], traces: Trace[], connections: NodeConnection[]) {
+    return traces.filter((t) => !connections.some((c) => {
+      if (c.fromNodeId !== t.sourceNodeId || c.toNodeId !== t.targetNodeId) return false;
+      const fromSock = c.fromSocketId || c.fromPort;
+      const toSock = c.toSocketId || c.toPort;
+      if (!fromSock && !toSock) return true;
+      return (!fromSock || fromSock === t.sourceHandleId) && (!toSock || toSock === t.targetHandleId);
+    }));
+  }
+  saveLandmark(name: string, camera: { x: number; y: number; zoom: number }) {
+    const x = { id: 'landmark-' + Date.now(), name, camera: { ...camera } };
+    this.landmarks = [...this.landmarks.filter((l) => l.name !== name), x];
+    return x;
+  }
+  getLandmarks() {
+    return [...this.landmarks];
+  }
+}
 export class GraphWireParent{id:string;signalType:string;flowSpeedMultiplier:number;constructor(p:{id:string;signalType?:string;flowSpeedMultiplier?:number}){this.id=p.id;this.signalType=p.signalType??'trigger';this.flowSpeedMultiplier=p.flowSpeedMultiplier??1}calculateCubicBezier2D(p1:{x:number;y:number},p2:{x:number;y:number}){const dx=Math.max(Math.abs(p2.x-p1.x)*.5,45),cp1={x:p1.x+dx,y:p1.y+(p2.y-p1.y)*.25},cp2={x:p2.x-dx,y:p2.y-(p2.y-p1.y)*.25};return{pathD:'M '+p1.x+','+p1.y+' C '+cp1.x+','+cp1.y+' '+cp2.x+','+cp2.y+' '+p2.x+','+p2.y,cp1,cp2}}calculatePulsePoint2D(t:number,p1:{x:number;y:number},p2:{x:number;y:number},c1:{x:number;y:number},c2:{x:number;y:number}){const u=1-t;return{x:u*u*u*p1.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*p2.x,y:u*u*u*p1.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*p2.y}}}
 export interface UIAuthoringValidation{valid:boolean;errors:string[];warnings:string[];[key:string]:unknown}
