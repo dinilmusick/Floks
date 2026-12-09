@@ -42,8 +42,11 @@ export const MagneticTraces2D: React.FC<MagneticTraces2DProps> = ({
   connections.forEach((c) => {
     const fromSock = c.fromSocketId || c.fromPort || '';
     const toSock = c.toSocketId || c.toPort || '';
-    connectedPairSet.add(`${c.fromNodeId}:${fromSock}->${c.toNodeId}:${toSock}`);
-    connectedPairSet.add(`${c.fromNodeId}->${c.toNodeId}`);
+    if (fromSock && toSock) {
+      connectedPairSet.add(`${c.fromNodeId}:${fromSock}->${c.toNodeId}:${toSock}`);
+    } else {
+      connectedPairSet.add(`${c.fromNodeId}->${c.toNodeId}`);
+    }
   });
 
   const seenKeys = new Set<string>();
