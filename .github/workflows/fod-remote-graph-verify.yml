@@ -30,25 +30,24 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - name: Enable canonical pnpm version
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.33.0 --activate
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.15
       - name: Install locked dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Verify checked-out head
         run: |
           ACTUAL="$(git rev-parse HEAD)"
           echo "Verified source commit: $ACTUAL"
           test "$ACTUAL" = "${{ github.event.pull_request.head.sha || github.sha }}"
       - name: FOD exact-head Vitest regressions
-        run: pnpm exec vitest run packages/canvas-ui/src/fod/remoteGraphContract.test.ts packages/canvas-ui/src/fod/remoteGraphConnections.test.ts packages/canvas-ui/src/fod/remoteKloksInvocation.test.ts packages/canvas-ui/src/fod/FodAuthorizedRemoteNodes.test.tsx packages/canvas-ui/src/fod/FodRemoteExecution.test.tsx
+        run: bunx vitest run packages/canvas-ui/src/fod/remoteGraphContract.test.ts packages/canvas-ui/src/fod/remoteGraphConnections.test.ts packages/canvas-ui/src/fod/remoteKloksInvocation.test.ts packages/canvas-ui/src/fod/FodAuthorizedRemoteNodes.test.tsx packages/canvas-ui/src/fod/FodRemoteExecution.test.tsx
       - name: Build local workspace dependency exports
         run: |
-          pnpm --filter @floks/contracts run build
-          pnpm --filter @floks/ui run build
-          pnpm --filter @floks/ui run build:types
+          bun --filter @floks/contracts build
+          bun --filter @floks/ui build
+          bun --filter @floks/ui build:types
       - name: Canvas UI typecheck
-        run: pnpm --filter @floks/canvas-ui run typecheck
+        run: bun --filter @floks/canvas-ui typecheck
       - name: Canvas UI build
-        run: pnpm --filter @floks/canvas-ui run build
+        run: bun --filter @floks/canvas-ui build

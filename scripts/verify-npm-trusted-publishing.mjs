@@ -11,11 +11,11 @@ if (/NPM_TOKEN|NODE_AUTH_TOKEN|_authToken/.test(workflow)) failures.push('Long-l
 for (const required of [
   'ref: ${{ github.sha }}',
   'test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"',
-  'pnpm install --frozen-lockfile',
-  'pnpm run typecheck',
-  'pnpm run test',
-  'pnpm run test:consumer-browser',
-  'pnpm run test:consumer-server',
+  'bun install --frozen-lockfile',
+  'bun run typecheck',
+  'bun run test',
+  'bun run test:consumer-browser',
+  'bun run test:consumer-server',
   'npm pack --pack-destination',
   "github.ref == 'refs/heads/main'",
   "inputs.publish",
@@ -23,7 +23,7 @@ for (const required of [
 ]) {
   if (!workflow.includes(required)) failures.push('Missing exact-head or package release gate: ' + required);
 }
-for (const forbidden of ['npm-check-updates', 'git push', 'pnpm install --lockfile-only', '--no-frozen-lockfile', 'workflow_run:', 'schedule:']) {
+for (const forbidden of ['npm-check-updates', 'git push', 'bun install --lockfile-only', '--no-frozen-lockfile', 'workflow_run:', 'schedule:']) {
   if (workflow.includes(forbidden)) failures.push('Unsafe hidden dependency mutation in release: ' + forbidden);
 }
 if (/^  (?:schedule|push):/m.test(workflow)) {

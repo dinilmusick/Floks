@@ -8,25 +8,24 @@ describe('Floks trusted npm release regression checks', () => {
   it('uses maintained Node 24 GitHub Action runtimes', () => {
     expect(workflow).toContain('uses: actions/checkout@v5');
     expect(workflow).toContain('uses: actions/setup-node@v5');
-    expect(workflow).toContain('uses: pnpm/action-setup@v5');
+    expect(workflow).toContain('uses: oven-sh/setup-bun@v2');
   });
 
-  it('installs pnpm before setup-node attempts automatic package-manager caching', () => {
-    const pnpmStep = workflow.indexOf('      - name: Set up pnpm');
+  it('installs Bun before setup-node and verifies frozen Bun install', () => {
+    const bunStep = workflow.indexOf('      - name: Set up Bun');
     const nodeStep = workflow.indexOf('      - name: Set up Node.js with npm OIDC Trusted Publishing support');
-    const verifyStep = workflow.indexOf('      - name: Verify npm and pnpm toolchains');
+    const verifyStep = workflow.indexOf('      - name: Verify npm and Bun toolchains');
     const updateNpmStep = workflow.indexOf('      - name: Update npm CLI for OIDC Trusted Publishing');
     const frozenInstall = workflow.indexOf('      - name: Frozen dependency install');
-    expect(pnpmStep).toBeGreaterThan(0);
-    expect(nodeStep).toBeGreaterThan(pnpmStep);
+    expect(bunStep).toBeGreaterThan(0);
+    expect(nodeStep).toBeGreaterThan(bunStep);
     expect(verifyStep).toBeGreaterThan(nodeStep);
     expect(updateNpmStep).toBeGreaterThan(verifyStep);
     expect(frozenInstall).toBeGreaterThan(updateNpmStep);
     const setupNode = workflow.slice(nodeStep, verifyStep);
-    expect(setupNode).toContain('cache: pnpm');
     expect(setupNode).toContain('node-version: 22');
-    expect(workflow.slice(verifyStep, updateNpmStep)).toContain('pnpm --version');
-    expect(workflow).toContain('pnpm install --frozen-lockfile');
+    expect(workflow.slice(verifyStep, updateNpmStep)).toContain('bun --version');
+    expect(workflow).toContain('bun install --frozen-lockfile');
   });
 
   it('does not hide delayed npm registry propagation or retry immutable publishing', () => {

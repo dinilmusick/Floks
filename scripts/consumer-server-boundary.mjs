@@ -83,7 +83,7 @@ try {
       },
     };\n`;
     fs.writeFileSync(configPath, config);
-    run("pnpm", ["exec", "tsup", "--config", configPath], root);
+    run("bunx", ["tsup", "--config", configPath], root);
     const bundles = [];
     const walk = (dir) => {
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {

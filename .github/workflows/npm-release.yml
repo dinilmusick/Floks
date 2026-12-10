@@ -40,52 +40,51 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          sha256sum package.json pnpm-lock.yaml
+          sha256sum package.json bun.lock
 
       # setup-node@v5 reads the packageManager field and initializes pnpm
       # cache during setup. pnpm must be on PATH before that action runs.
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v5
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          version: 10.33.0
+          bun-version: 1.2.15
 
       - name: Set up Node.js with npm OIDC Trusted Publishing support
         uses: actions/setup-node@v5
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org/
-          cache: pnpm
 
-      - name: Verify npm and pnpm toolchains
+      - name: Verify npm and Bun toolchains
         shell: bash
         run: |
           set -euo pipefail
           node --version
           npm --version
-          pnpm --version
+          bun --version
 
       - name: Update npm CLI for OIDC Trusted Publishing
         run: npm install --global npm@latest
 
       - name: Frozen dependency install
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Build emitted packages
-        run: pnpm run build
+        run: bun run build
 
       - name: Typecheck packages
-        run: pnpm run typecheck
+        run: bun run typecheck
 
       - name: Run full tests and trusted-publisher configuration assertions
-        run: pnpm run test
+        run: bun run test
 
       - name: Verify architecture and real packed browser consumer
         run: |
-          pnpm run boundary
-          pnpm run test:consumer-browser
+          bun run boundary
+          bun run test:consumer-browser
 
       - name: Verify actual packed Node and Worker consumers
-        run: pnpm run test:consumer-server
+        run: bun run test:consumer-server
 
       - name: Read immutable package metadata
         id: package
