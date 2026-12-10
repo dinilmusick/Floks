@@ -9,25 +9,25 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Enable pnpm
+          name: Install Bun 1.2.15
           command: |
-            corepack enable
-            corepack prepare pnpm@10.33.0 --activate
+            curl -fsSL https://bun.sh/install | bash -s "bun-v1.2.15"
+            echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
       - run:
           name: Install dependencies
-          command: pnpm install --frozen-lockfile
+          command: bun install --frozen-lockfile
       - run:
           name: Build packages
-          command: pnpm run build
+          command: bun run build
       - run:
           name: Typecheck
-          command: pnpm run typecheck
+          command: bun run typecheck
       - run:
           name: Run tests
-          command: pnpm run test
+          command: bun run test
       - run:
           name: Architecture boundary
-          command: pnpm run boundary
+          command: bun run boundary
 
 workflows:
   ci:

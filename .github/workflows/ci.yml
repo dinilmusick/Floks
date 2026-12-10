@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          sha256sum package.json pnpm-lock.yaml
+          sha256sum package.json bun.lock
       - name: Check whitespace errors in the change set
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -34,21 +34,20 @@ jobs:
             base_sha="$(git merge-base origin/main HEAD)"
           fi
           git diff --check "${base_sha}...HEAD"
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          version: 10.33.0
+          bun-version: 1.2.15
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun run test
       - name: Build published UI, canvas and contracts as browser and Worker consumers
-        run: pnpm test:consumer-browser
+        run: bun run test:consumer-browser
       - name: Verify packed Node, Worker and server consumer boundaries
-        run: pnpm test:consumer-server
+        run: bun run test:consumer-server
       - name: Verify historical public npm tarball integrity and real exports
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

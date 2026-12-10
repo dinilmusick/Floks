@@ -6,7 +6,7 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "description": "Floks — Public Frontend, 2D Graph & UI Package Library (@floks/*) — canonical Luth client integration",
+  "description": "Floks \u2014 Public Frontend, 2D Graph & UI Package Library (@floks/*) \u2014 canonical Luth client integration",
   "type": "module",
   "main": "./index.js",
   "module": "./index.js",
@@ -88,11 +88,11 @@
     }
   },
   "scripts": {
-    "build": "NODE_OPTIONS=--max-old-space-size=4096 pnpm -r --workspace-concurrency=1 run build && NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter @floks/ui run build:types && NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter @floks/canvas-ui run build:types && node scripts/normalize-package-declarations.mjs",
+    "build": "NODE_OPTIONS=--max-old-space-size=4096 bun --filter @floks/contracts build && NODE_OPTIONS=--max-old-space-size=4096 bun --filter @floks/ui build && NODE_OPTIONS=--max-old-space-size=4096 bun --filter @floks/canvas-ui build && NODE_OPTIONS=--max-old-space-size=4096 bun --filter @floks/ui build:types && NODE_OPTIONS=--max-old-space-size=4096 bun --filter @floks/canvas-ui build:types && node scripts/normalize-package-declarations.mjs",
     "postbuild": "node scripts/normalize-package-declarations.mjs",
-    "test": "vitest run && pnpm run verify:npm-trusted-publishing",
-    "typecheck": "pnpm -r run typecheck",
-    "clean": "pnpm -r run clean",
+    "test": "vitest run && bun run verify:npm-trusted-publishing",
+    "typecheck": "bun --filter '*' typecheck",
+    "clean": "bun --filter '*' clean",
     "boundary": "node scripts/architecture-boundary.mjs",
     "boundary:clean-room": "node scripts/clean-room-boundary.mjs",
     "boundary:relative": "node scripts/relative-package-boundary.mjs",
@@ -130,15 +130,10 @@
     "vitest": "^3.1.0",
     "zustand": "^5.0.3"
   },
-  "packageManager": "pnpm@10.33.0",
+  "packageManager": "bun@1.2.15",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dinilmusick/Floks.git"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@dinilmusick/gutts"
-    ]
   },
   "peerDependenciesMeta": {
     "lucide-react": {
@@ -162,5 +157,12 @@
     "zustand": {
       "optional": true
     }
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "@dinilmusick/gutts",
+    "esbuild"
+  ]
 }

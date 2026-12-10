@@ -122,7 +122,7 @@ export default {
 };
 `;
       fs.writeFileSync(configPath, configSource);
-      run("pnpm", ["exec", "tsup", "--config", configPath]);
+      run("bunx", ["tsup", "--config", configPath]);
       const outputFiles = walk(outDir);
       if (outputFiles.length === 0) throw new Error("No " + platform + " bundle emitted for " + specifier);
       for (const file of outputFiles) {
