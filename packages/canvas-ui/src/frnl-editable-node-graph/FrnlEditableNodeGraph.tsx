@@ -349,7 +349,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
                   stroke={String(frnl.visualParameters.magneticColor ?? '#38bdf8')}
                   strokeWidth={2}
                   strokeDasharray="6 4"
-                  opacity={0.8}
+                  opacity={0.4}
                 />
               );
             })}
@@ -421,7 +421,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
             const b = trace.isFromGhostToParent
               ? socketPoint(parent, trace.targetHandleId, false, viewport)
               : socketPoint(ghostNode, trace.targetHandleId, false, viewport);
-            return <line key={trace.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={trace.color ?? 'var(--skipo-accent, #61afef)'} strokeWidth={2} strokeDasharray="4 4" opacity={0.65} />;
+            return <line key={trace.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={trace.color ?? 'var(--skipo-accent, #61afef)'} strokeWidth={2} strokeDasharray="4 4" opacity={0.32} />;
           })}
         </svg>
       )}

@@ -79,7 +79,7 @@ export const MagneticTraces2D: React.FC<MagneticTraces2DProps> = ({
           const color = TRACE_COLORS[trace.wireType] || TRACE_COLORS.DEFAULT;
 
           // Spatial score maps to opacity (closer = brighter)
-          const proximityOpacity = Math.max(0.35, Math.min(0.9, 1 - trace.spatialScore / 360));
+          const proximityOpacity = Math.max(0.18, Math.min(0.45, (1 - trace.spatialScore / 360) * 0.5));
 
           return (
             <g key={trace.id}>
