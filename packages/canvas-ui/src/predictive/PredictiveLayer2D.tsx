@@ -91,7 +91,7 @@ export const PredictiveLayer2D: React.FC<PredictiveLayer2DProps> = ({
                 fill="none"
                 stroke={strokeColor}
                 strokeWidth={isHovered ? 2.5 : 1.5}
-                opacity={isHovered ? 0.9 : 0.6}
+                opacity={isHovered ? 0.45 : 0.3}
               />
             </g>
           );
