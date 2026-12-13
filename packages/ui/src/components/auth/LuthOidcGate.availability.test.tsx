@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LuthOidcGate } from './LuthOidcGate.js';
+import { LuthOidcGate, SESSION_REVALIDATE_INTERVAL_MS } from './LuthOidcGate.js';
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -59,21 +59,50 @@ describe('LuthOidcGate public sign-in availability', () => {
     expect(screen.queryByText('Application authentication service is unavailable.')).toBeNull();
   });
 
-  it('shows a loading screen during revalidation after a verified login', async () => {
+  it('keeps authenticated UI mounted across tab focus for at least 20 minutes without unmounting', async () => {
     const verified = { authenticated: true, user: { id: 'verified-user', email: 'test@example.test' } };
     mocks.getSession.mockResolvedValueOnce(verified);
-    render(<LuthOidcGate appName="Sample" authenticatedContent={<main>Protected workspace</main>} />);
+    const StatefulWorkspace = () => {
+      const [count, setCount] = React.useState(0);
+      return (
+        <main>
+          <span>Protected workspace</span>
+          <button type="button" onClick={() => setCount((c) => c + 1)}>Count: {count}</button>
+        </main>
+      );
+    };
+    render(<LuthOidcGate appName="Sample" authenticatedContent={<StatefulWorkspace />} />);
     expect(await screen.findByText('Protected workspace')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Count: 0' }));
+    expect(screen.getByRole('button', { name: 'Count: 1' })).toBeTruthy();
 
-    let resolveSession!: (value: typeof verified) => void;
-    mocks.getSession.mockImplementationOnce(() => new Promise((resolve) => { resolveSession = resolve; }));
     await act(async () => { window.dispatchEvent(new Event('focus')); });
-    expect(screen.getByText('VERIFYING SESSION...')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'CONTINUE WITH GOOGLE' })).toBeNull();
-    expect(screen.queryByText('Protected workspace')).toBeNull();
+    expect(mocks.getSession).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('VERIFYING SESSION...')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Count: 1' })).toBeTruthy();
+  });
 
-    await act(async () => { resolveSession(verified); });
-    expect(screen.getByText('Protected workspace')).toBeTruthy();
+  it('revalidates silently after 20 minutes without unmounting authenticated content while session stays valid', async () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      const verified = { authenticated: true, user: { id: 'verified-user', email: 'test@example.test' } };
+      mocks.getSession.mockResolvedValueOnce(verified);
+      render(<LuthOidcGate appName="Sample" authenticatedContent={<main>Protected workspace</main>} />);
+      expect(await screen.findByText('Protected workspace')).toBeTruthy();
+
+      nowSpy.mockReturnValue(1_000_000 + SESSION_REVALIDATE_INTERVAL_MS + 1000);
+      let resolveSession!: (value: typeof verified) => void;
+      mocks.getSession.mockImplementationOnce(() => new Promise((resolve) => { resolveSession = resolve; }));
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(mocks.getSession).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText('VERIFYING SESSION...')).toBeNull();
+      expect(screen.getByText('Protected workspace')).toBeTruthy();
+
+      await act(async () => { resolveSession(verified); });
+      expect(screen.getByText('Protected workspace')).toBeTruthy();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('shows email and password on the initial login UI with inline account creation', async () => {
