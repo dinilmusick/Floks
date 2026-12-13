@@ -10,10 +10,12 @@ import { NodeSearchPalette } from './node-graph-ui/widgets/NodeSearchPalette.js'
 import { CanvasContextMenu } from './node-graph-ui/widgets/CanvasContextMenu.js';
 import { assertFloksSelectedNodeIds } from './frnl-editable-node-graph/selectionContract.js';
 
+const DEFAULT_VIEWPORT: ViewportState = { panX: 0, panY: 0, zoom: 1 };
+
 export interface NodeGraphCanvasProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  viewport: ViewportState;
+  viewport?: ViewportState;
   config?: NodeGraphConfig;
   selectedNodeIds: ReadonlySet<string>;
   availableNodeTypes?: NodeDefinition[];
@@ -42,7 +44,24 @@ export function NodeGraphCanvas({
   const validatedSelectedNodeIds = assertFloksSelectedNodeIds(selectedNodeIds, 'NodeGraphCanvas');
   selectedNodeIds = validatedSelectedNodeIds;
   const containerRef = useRef<HTMLDivElement>(null);
+  const [internalViewport, setInternalViewport] = useState<ViewportState>(() => viewport ?? DEFAULT_VIEWPORT);
+  const isViewportControlled = viewport !== undefined && onViewportChange !== undefined;
+  const currentViewport = isViewportControlled ? viewport : internalViewport;
+  const updateViewport = useCallback((next: ViewportState) => {
+    if (!isViewportControlled) {
+      setInternalViewport(next);
+    }
+    onViewportChange?.(next);
+  }, [isViewportControlled, onViewportChange]);
+
   const [isPanning, setIsPanning] = useState(false);
+
+  useEffect(() => {
+    if (!isPanning) return;
+    const stopPanning = () => setIsPanning(false);
+    window.addEventListener('mouseup', stopPanning);
+    return () => window.removeEventListener('mouseup', stopPanning);
+  }, [isPanning]);
   const [dragNodeId, setDragNodeId] = useState<string | null>(null);
   const nodeMouseDownPos = useRef<{ x: number; y: number; nodeId: string } | null>(null);
   const hasDraggedNode = useRef(false);
@@ -77,10 +96,9 @@ export function NodeGraphCanvas({
 
   // Smooth camera glide
   const smoothPanTo = useCallback((targetX: number, targetY: number) => {
-    if (!onViewportChange) return;
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    const startX = viewport.panX;
-    const startY = viewport.panY;
+    const startX = currentViewport.panX;
+    const startY = currentViewport.panY;
     const startTime = performance.now();
     const duration = 220; // 220ms smooth glide
 
@@ -88,8 +106,8 @@ export function NodeGraphCanvas({
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const ease = 1 - Math.pow(1 - progress, 3);
-      onViewportChange({
-        ...viewport,
+      updateViewport({
+        ...currentViewport,
         panX: Math.round(startX + (targetX - startX) * ease),
         panY: Math.round(startY + (targetY - startY) * ease)
       });
@@ -100,7 +118,7 @@ export function NodeGraphCanvas({
       }
     };
     animFrameRef.current = requestAnimationFrame(step);
-  }, [viewport, onViewportChange]);
+  }, [currentViewport, updateViewport]);
 
   useEffect(() => {
     return () => {
@@ -164,8 +182,8 @@ export function NodeGraphCanvas({
           const rect = containerRef.current?.getBoundingClientRect();
           const screenX = lastMousePos.current.screenX || (rect ? rect.width / 2 : 250);
           const screenY = lastMousePos.current.screenY || (rect ? rect.height / 2 : 200);
-          const graphX = (screenX - viewport.panX) / viewport.zoom;
-          const graphY = (screenY - viewport.panY) / viewport.zoom;
+          const graphX = (screenX - currentViewport.panX) / currentViewport.zoom;
+          const graphY = (screenY - currentViewport.panY) / currentViewport.zoom;
           setContextMenu(null);
           setPickerState(null);
           setSpawnMenuState({ x: screenX, y: screenY, graphX, graphY });
@@ -184,7 +202,7 @@ export function NodeGraphCanvas({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [nodes, viewport, onSelectionChange, deleteSelectedNodes]);
+  }, [nodes, currentViewport, onSelectionChange, deleteSelectedNodes]);
 
   const completeConnection = useCallback((
     sourceConnecting: NonNullable<typeof connecting>,
@@ -219,16 +237,15 @@ export function NodeGraphCanvas({
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    if (!onViewportChange) return;
     const zoomDelta = e.deltaY * -0.001;
-    const newZoom = Math.max(minZoom, Math.min(maxZoom, viewport.zoom + zoomDelta));
+    const newZoom = Math.max(minZoom, Math.min(maxZoom, currentViewport.zoom + zoomDelta));
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
-    const graphX = (mouseX - viewport.panX) / viewport.zoom;
-    const graphY = (mouseY - viewport.panY) / viewport.zoom;
-    onViewportChange({ zoom: newZoom, panX: mouseX - graphX * newZoom, panY: mouseY - graphY * newZoom });
+    const graphX = (mouseX - currentViewport.panX) / currentViewport.zoom;
+    const graphY = (mouseY - currentViewport.panY) / currentViewport.zoom;
+    updateViewport({ zoom: newZoom, panX: mouseX - graphX * newZoom, panY: mouseY - graphY * newZoom });
   };
 
   // --- Touch & Pen Pointer Handlers ---
@@ -248,9 +265,9 @@ export function NodeGraphCanvas({
       distance,
       midX,
       midY,
-      zoom: viewport.zoom,
-      panX: viewport.panX,
-      panY: viewport.panY,
+      zoom: currentViewport.zoom,
+      panX: currentViewport.panX,
+      panY: currentViewport.panY,
     };
     clearLongPressTimer();
     touchPanLastRef.current = null;
@@ -258,7 +275,7 @@ export function NodeGraphCanvas({
     touchConnectingPointerId.current = null;
     setConnecting(null);
     return true;
-  }, [viewport, clearLongPressTimer]);
+  }, [currentViewport, clearLongPressTimer]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     if (!isTouchLike(e)) return;
@@ -293,8 +310,8 @@ export function NodeGraphCanvas({
             setContextMenu({
               x: localX,
               y: localY,
-              graphX: (localX - viewport.panX) / viewport.zoom,
-              graphY: (localY - viewport.panY) / viewport.zoom,
+              graphX: (localX - currentViewport.panX) / currentViewport.zoom,
+              graphY: (localY - currentViewport.panY) / currentViewport.zoom,
             });
             touchPanLastRef.current = null;
           }
@@ -377,7 +394,7 @@ export function NodeGraphCanvas({
     activeTouchPointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     // 2-finger pinch-to-zoom + pan
-    if (activeTouchPointers.current.size === 2 && pinchStateRef.current && onViewportChange) {
+    if (activeTouchPointers.current.size === 2 && pinchStateRef.current) {
       const pts = Array.from(activeTouchPointers.current.values());
       const p1 = pts[0]!;
       const p2 = pts[1]!;
@@ -389,7 +406,7 @@ export function NodeGraphCanvas({
       const nextZoom = Math.max(minZoom, Math.min(maxZoom, initial.zoom * (distance / initial.distance)));
       const graphX = (initial.midX - initial.panX) / initial.zoom;
       const graphY = (initial.midY - initial.panY) / initial.zoom;
-      onViewportChange({
+      updateViewport({
         zoom: Number(nextZoom.toFixed(3)),
         panX: midX - graphX * nextZoom,
         panY: midY - graphY * nextZoom,
@@ -415,8 +432,8 @@ export function NodeGraphCanvas({
       state.lastX = e.clientX;
       state.lastY = e.clientY;
       if (state.moved) {
-        const dx = dxScreen / viewport.zoom;
-        const dy = dyScreen / viewport.zoom;
+        const dx = dxScreen / currentViewport.zoom;
+        const dy = dyScreen / currentViewport.zoom;
         const targetId = state.nodeId;
         onNodesChange(nodes.map(n => n.id === targetId ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n));
       }
@@ -424,7 +441,7 @@ export function NodeGraphCanvas({
     }
 
     // 1-finger canvas pan
-    if (touchPanLastRef.current && touchPanLastRef.current.pointerId === e.pointerId && onViewportChange) {
+    if (touchPanLastRef.current && touchPanLastRef.current.pointerId === e.pointerId) {
       const state = touchPanLastRef.current;
       const dx = e.clientX - state.x;
       const dy = e.clientY - state.y;
@@ -435,7 +452,7 @@ export function NodeGraphCanvas({
       state.x = e.clientX;
       state.y = e.clientY;
       if (state.moved) {
-        onViewportChange({ ...viewport, panX: viewport.panX + dx, panY: viewport.panY + dy });
+        updateViewport({ ...currentViewport, panX: currentViewport.panX + dx, panY: currentViewport.panY + dy });
       }
     }
   };
@@ -470,8 +487,8 @@ export function NodeGraphCanvas({
           setPickerState({
             x: dropX,
             y: dropY,
-            graphX: (dropX - viewport.panX) / viewport.zoom,
-            graphY: (dropY - viewport.panY) / viewport.zoom,
+            graphX: (dropX - currentViewport.panX) / currentViewport.zoom,
+            graphY: (dropY - currentViewport.panY) / currentViewport.zoom,
             sourceHandle: { nodeId: connecting.nodeId, socketId: connecting.socketId, direction: connecting.type, dataType: connecting.dataType },
           });
         }
@@ -493,10 +510,10 @@ export function NodeGraphCanvas({
         } else {
           lastNodeTapRef.current = { nodeId: state.nodeId, time: now, x: e.clientX, y: e.clientY };
           const clickedNode = nodes.find(n => n.id === state.nodeId);
-          if (clickedNode && containerRef.current && onViewportChange) {
+          if (clickedNode && containerRef.current) {
             const rect = containerRef.current.getBoundingClientRect();
-            if (!isNodeInCenterDeadZone(clickedNode, viewport, rect.width, rect.height)) {
-              const targetPan = getCenterPanForNode(clickedNode, viewport, rect.width, rect.height);
+            if (!isNodeInCenterDeadZone(clickedNode, currentViewport, rect.width, rect.height)) {
+              const targetPan = getCenterPanForNode(clickedNode, currentViewport, rect.width, rect.height);
               smoothPanTo(targetPan.panX, targetPan.panY);
             }
           }
@@ -521,6 +538,7 @@ export function NodeGraphCanvas({
     setContextMenu(null);
     setSpawnMenuState(null);
     if (e.button === 1) { // Middle click: Pan canvas
+      e.preventDefault();
       setIsPanning(true);
       return;
     }
@@ -539,8 +557,8 @@ export function NodeGraphCanvas({
       const r = containerRef.current.getBoundingClientRect();
       lastMousePos.current = { screenX: e.clientX - r.left, screenY: e.clientY - r.top };
     }
-    if (isPanning && onViewportChange) {
-      onViewportChange({ ...viewport, panX: viewport.panX + e.movementX, panY: viewport.panY + e.movementY });
+    if (isPanning) {
+      updateViewport({ ...currentViewport, panX: currentViewport.panX + e.movementX, panY: currentViewport.panY + e.movementY });
       return;
     }
     if (boxSelection && containerRef.current) {
@@ -555,8 +573,8 @@ export function NodeGraphCanvas({
           hasDraggedNode.current = true;
         }
       }
-      const dx = e.movementX / viewport.zoom;
-      const dy = e.movementY / viewport.zoom;
+      const dx = e.movementX / currentViewport.zoom;
+      const dy = e.movementY / currentViewport.zoom;
       onNodesChange(nodes.map(n => n.id === dragNodeId ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n));
       return;
     }
@@ -574,10 +592,10 @@ export function NodeGraphCanvas({
     if (nodeMouseDownPos.current && !hasDraggedNode.current) {
       const clickedId = nodeMouseDownPos.current.nodeId;
       const clickedNode = nodes.find(n => n.id === clickedId);
-      if (clickedNode && containerRef.current && onViewportChange) {
+      if (clickedNode && containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        if (!isNodeInCenterDeadZone(clickedNode, viewport, rect.width, rect.height)) {
-          const targetPan = getCenterPanForNode(clickedNode, viewport, rect.width, rect.height);
+        if (!isNodeInCenterDeadZone(clickedNode, currentViewport, rect.width, rect.height)) {
+          const targetPan = getCenterPanForNode(clickedNode, currentViewport, rect.width, rect.height);
           smoothPanTo(targetPan.panX, targetPan.panY);
         }
       }
@@ -588,7 +606,7 @@ export function NodeGraphCanvas({
     hasDraggedNode.current = false;
     setDragNodeId(null);
     if (boxSelection) {
-      const selected = getNodesInSelection(boxSelection.startX, boxSelection.startY, boxSelection.endX, boxSelection.endY, nodes, viewport);
+      const selected = getNodesInSelection(boxSelection.startX, boxSelection.startY, boxSelection.endX, boxSelection.endY, nodes, currentViewport);
       onSelectionChange?.(new Set(selected));
       setBoxSelection(null);
     }
@@ -596,8 +614,8 @@ export function NodeGraphCanvas({
       const rect = containerRef.current.getBoundingClientRect();
       const dropX = e.clientX - rect.left;
       const dropY = e.clientY - rect.top;
-      const graphX = (dropX - viewport.panX) / viewport.zoom;
-      const graphY = (dropY - viewport.panY) / viewport.zoom;
+      const graphX = (dropX - currentViewport.panX) / currentViewport.zoom;
+      const graphY = (dropY - currentViewport.panY) / currentViewport.zoom;
       // Dropped on empty canvas: open CompatibleNodePicker
       setPickerState({
         x: dropX, y: dropY, graphX, graphY,
@@ -613,11 +631,12 @@ export function NodeGraphCanvas({
     const rect = containerRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    setContextMenu({ x, y, graphX: (x - viewport.panX) / viewport.zoom, graphY: (y - viewport.panY) / viewport.zoom });
+    setContextMenu({ x, y, graphX: (x - currentViewport.panX) / currentViewport.zoom, graphY: (y - currentViewport.panY) / currentViewport.zoom });
   };
 
   const handleNodeMouseDown = (e: React.MouseEvent, nodeId: string) => {
     if (recentlyTouched()) return;
+    if (e.button === 1) return;
     e.stopPropagation();
     if (e.button === 0) {
       nodeMouseDownPos.current = { x: e.clientX, y: e.clientY, nodeId };
@@ -700,7 +719,7 @@ export function NodeGraphCanvas({
   };
 
   const nodesData = nodes.reduce((acc, node) => {
-    const p = canvasToScreen(node.position.x, node.position.y, viewport);
+    const p = canvasToScreen(node.position.x, node.position.y, currentViewport);
     const rawWidth = node.width ?? 130;
     const rawHeight = node.height ?? 130;
     acc[node.id] = {
@@ -708,11 +727,11 @@ export function NodeGraphCanvas({
       y: p.y,
       rawWidth,
       rawHeight,
-      width: rawWidth * viewport.zoom,
-      height: rawHeight * viewport.zoom,
+      width: rawWidth * currentViewport.zoom,
+      height: rawHeight * currentViewport.zoom,
       inputs: node.inputs || [],
       outputs: node.outputs || [],
-      zoom: viewport.zoom
+      zoom: currentViewport.zoom
     };
     return acc;
   }, {} as Record<string, any>);
@@ -745,7 +764,7 @@ export function NodeGraphCanvas({
         onDeleteEdge={onEdgesChange ? handleDeleteEdge : undefined}
         connecting={connecting ? { startX: connecting.startX, startY: connecting.startY, endX: connecting.endX, endY: connecting.endY } : null}
       />
-      <div style={{ position: 'absolute', top: 0, left: 0, transformOrigin: '0 0', transform: `translate(${viewport.panX}px, ${viewport.panY}px) scale(${viewport.zoom})` }}>
+      <div style={{ position: 'absolute', top: 0, left: 0, transformOrigin: '0 0', transform: `translate(${currentViewport.panX}px, ${currentViewport.panY}px) scale(${currentViewport.zoom})` }}>
         {nodes.map(node => (
           <NodeCard
             key={node.id}
