@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ConnectionRuleStore, MagneticGraphManager } from '@floks/contracts';
 import type { GraphNode } from '@floks/contracts';
 import { frnlEditableNodeGraphDefinition } from './FrnlEditableNodeGraph.js';
+import { assertFloksSelectedNodeIds } from './selectionContract.js';
 
 describe('FRNL Editable Node Graph', () => {
   it('defines the graph as a first-class FRNL component with magnetic trace events', () => {
@@ -78,5 +79,29 @@ describe('FRNL Editable Node Graph node menu contract', () => {
     const source = { dataType: 'AUDIO_STEREO', direction: 'OUTPUT', handleCategory: 'DATA' } as const;
     const compatible = ConnectionRuleStore.getCompatibleNodeTypes(source);
     expect(Array.isArray(compatible)).toBe(true);
+  });
+});
+
+describe('FRNL Editable Node Graph selection Set<string> contract', () => {
+  it('accepts a Set<string> or undefined and returns a ReadonlySet<string>', () => {
+    const valid = new Set<string>(['node-1', 'node-2']);
+    expect(assertFloksSelectedNodeIds(valid, 'FrnlEditableNodeGraph')).toBe(valid);
+
+    const empty = assertFloksSelectedNodeIds(undefined, 'FrnlEditableNodeGraph');
+    expect(empty).toBeInstanceOf(Set);
+    expect(empty.size).toBe(0);
+  });
+
+  it('throws a descriptive TypeError when a downstream app passes an Array, null, or plain object', () => {
+    expect(() => assertFloksSelectedNodeIds(['node-1'], 'FrnlEditableNodeGraph')).toThrow(TypeError);
+    expect(() => assertFloksSelectedNodeIds(['node-1'], 'FrnlEditableNodeGraph')).toThrow(
+      /expected Set<string>, received Array/
+    );
+    expect(() => assertFloksSelectedNodeIds(null, 'NodeGraphCanvas')).toThrow(
+      /\[Floks\/NodeGraphCanvas\].*received null/
+    );
+    expect(() => assertFloksSelectedNodeIds({ 'node-1': true }, 'NodeGraphCanvas')).toThrow(
+      /expected Set<string>, received object/
+    );
   });
 });

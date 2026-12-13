@@ -8,6 +8,7 @@ import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from '@floks/ui';
 import { NodeGraphCanvas } from '../NodeGraphCanvas.js';
 import { usePredictiveGraph2D } from '../predictive/usePredictiveGraph2D.js';
+import { assertFloksSelectedNodeIds } from './selectionContract.js';
 
 export interface FrnlEditableNodeGraphProps {
   id?: string;
@@ -15,7 +16,7 @@ export interface FrnlEditableNodeGraphProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
   viewport?: ViewportState;
-  selectedNodeIds?: Set<string>;
+  selectedNodeIds?: ReadonlySet<string>;
   availableNodeTypes?: NodeDefinition[];
   magneticEnabled?: boolean;
   autoSolidifyEnabled?: boolean;
@@ -97,7 +98,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   nodes,
   edges,
   viewport = { panX: 0, panY: 0, zoom: 1 },
-  selectedNodeIds = new Set<string>(),
+  selectedNodeIds: rawSelectedNodeIds,
   availableNodeTypes,
   magneticEnabled = true,
   autoSolidifyEnabled = false,
@@ -118,6 +119,10 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   onPredictiveSolidifyAllForNode,
   onPredictiveSolidifyAll,
 }) => {
+  const selectedNodeIds = useMemo(
+    () => assertFloksSelectedNodeIds(rawSelectedNodeIds, 'FrnlEditableNodeGraph'),
+    [rawSelectedNodeIds]
+  );
   const store = useFloksFrnlStore();
   const [traces, setTraces] = useState<Trace[]>([]);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
