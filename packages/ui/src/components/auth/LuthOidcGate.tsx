@@ -13,7 +13,7 @@ export interface ApplicationOidcAuth {
   initializing: boolean;
   loading: boolean;
   error: string | null;
-  refresh: () => Promise<LuthSessionResult>;
+  refresh: (options?: { silent?: boolean }) => Promise<LuthSessionResult>;
   signIn: (returnTo?: string) => void;
   signOut: () => Promise<void>;
 }
@@ -24,6 +24,8 @@ export interface ApplicationOidcAuth {
  * All Skipo-generated and migrated app shells should use this one gate,
  * rather than reimplementing callback or session hydration.
  */
+export const SESSION_REVALIDATE_INTERVAL_MS = 20 * 60 * 1000;
+
 export function useApplicationOidcAuth(): ApplicationOidcAuth {
   const client = useMemo(
     () => createApplicationAuthClient({ fetcher: (input, init) => globalThis.fetch(input, init) }),
@@ -35,28 +37,36 @@ export function useApplicationOidcAuth(): ApplicationOidcAuth {
   const [error, setError] = useState<string | null>(null);
   const revision = useRef(0);
   const signingOut = useRef(false);
-  const refresh = useCallback(async () => {
+  const sessionRef = useRef<LuthSessionResult>({ authenticated: false });
+  const lastVerifiedAt = useRef(0);
+  const refresh = useCallback(async (options: { silent?: boolean } = {}) => {
     if (signingOut.current) return { authenticated: false } as LuthSessionResult;
     const expected = ++revision.current;
-    setLoading(true);
+    if (!options.silent) setLoading(true);
     try {
       const verified = await client.getSession();
       if (expected === revision.current && !signingOut.current) {
+        sessionRef.current = verified;
+        lastVerifiedAt.current = verified.authenticated && verified.user ? Date.now() : 0;
         setSession(verified);
         setError(null);
       }
       return verified;
     } catch (cause) {
       if (expected === revision.current && !signingOut.current) {
-        // Hide protected UI on network uncertainty. Do not erase the opaque
-        // first-party cookie or falsely claim the user explicitly logged out.
-        setSession({ authenticated: false });
-        setError(cause instanceof Error ? cause.message : 'Authentication service unavailable.');
+        if (!options.silent || !sessionRef.current.authenticated) {
+          // Hide protected UI on network uncertainty during initial or explicit checks.
+          // Do not erase the opaque first-party cookie or falsely claim explicit logout.
+          sessionRef.current = { authenticated: false };
+          lastVerifiedAt.current = 0;
+          setSession({ authenticated: false });
+          setError(cause instanceof Error ? cause.message : 'Authentication service unavailable.');
+        }
       }
       throw cause;
     } finally {
       if (expected === revision.current && !signingOut.current) {
-        setLoading(false);
+        if (!options.silent) setLoading(false);
         setInitializing(false);
       }
     }
@@ -64,7 +74,16 @@ export function useApplicationOidcAuth(): ApplicationOidcAuth {
   useEffect(() => {
     void refresh().catch(() => undefined);
     if (typeof window === 'undefined') return;
-    const retry = () => { void refresh().catch(() => undefined); };
+    const retry = () => {
+      if (sessionRef.current.authenticated && sessionRef.current.user) {
+        if (Date.now() - lastVerifiedAt.current < SESSION_REVALIDATE_INTERVAL_MS) {
+          return;
+        }
+        void refresh({ silent: true }).catch(() => undefined);
+        return;
+      }
+      void refresh().catch(() => undefined);
+    };
     window.addEventListener('focus', retry);
     window.addEventListener('online', retry);
     return () => {
@@ -76,6 +95,8 @@ export function useApplicationOidcAuth(): ApplicationOidcAuth {
   const signOut = useCallback(async () => {
     signingOut.current = true;
     ++revision.current;
+    sessionRef.current = { authenticated: false };
+    lastVerifiedAt.current = 0;
     setSession({ authenticated: false });
     setLoading(true);
     try {
