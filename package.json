@@ -11,16 +11,21 @@
   "main": "./index.js",
   "module": "./index.js",
   "types": "./index.d.ts",
+  "bin": {
+    "floks-check": "./bin/floks-check.mjs"
+  },
   "files": [
     "index.js",
     "index.d.ts",
+    "bin/**",
     "packages/*/dist/**",
     "packages/*/src/theme/tokens.css",
     "packages/*/src/styles/**",
     "packages/*/package.json",
     "packages/*/floks.manifest.json",
     ".krusbl-release-attestation.json",
-    "scripts/normalize-package-declarations.mjs"
+    "scripts/normalize-package-declarations.mjs",
+    "scripts/verify-floks-graph-contracts.mjs"
   ],
   "exports": {
     ".": {
@@ -98,7 +103,8 @@
     "boundary:relative": "node scripts/relative-package-boundary.mjs",
     "test:consumer-browser": "node scripts/consumer-browser-boundary.mjs",
     "test:consumer-server": "node scripts/consumer-server-boundary.mjs",
-    "verify:npm-trusted-publishing": "node scripts/verify-npm-trusted-publishing.mjs"
+    "verify:npm-trusted-publishing": "node scripts/verify-npm-trusted-publishing.mjs",
+    "verify:graph-contracts": "node bin/floks-check.mjs"
   },
   "dependencies": {
     "@dinilmusick/gutts": "2.2.6",
