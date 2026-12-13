@@ -97,7 +97,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   parentId,
   nodes,
   edges,
-  viewport = { panX: 0, panY: 0, zoom: 1 },
+  viewport,
   selectedNodeIds: rawSelectedNodeIds,
   availableNodeTypes,
   magneticEnabled = true,
@@ -124,6 +124,9 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     [rawSelectedNodeIds]
   );
   const store = useFloksFrnlStore();
+  const [uncontrolledViewport, setUncontrolledViewport] = useState<ViewportState>(() => viewport ?? { panX: 0, panY: 0, zoom: 1 });
+  const isViewportControlled = viewport !== undefined && onViewportChange !== undefined;
+  const effectiveViewport = isViewportControlled ? viewport : uncontrolledViewport;
   const [traces, setTraces] = useState<Trace[]>([]);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
   const [isDetailsPinned, setIsDetailsPinned] = useState(false);
@@ -159,7 +162,13 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     'frnlEditableNodeGraph.idle.nodesChange': (value: unknown) => onNodesChange?.(value as GraphNode[]),
     'frnlEditableNodeGraph.idle.edgesChange': (value: unknown) => onEdgesChange?.(value as GraphEdge[]),
     'frnlEditableNodeGraph.idle.selectionChange': (value: unknown) => onSelectionChange?.(value as Set<string>),
-    'frnlEditableNodeGraph.idle.viewportChange': (value: unknown) => onViewportChange?.(value as ViewportState),
+    'frnlEditableNodeGraph.idle.viewportChange': (value: unknown) => {
+      const next = value as ViewportState;
+      if (!isViewportControlled) {
+        setUncontrolledViewport(next);
+      }
+      onViewportChange?.(next);
+    },
     'frnlEditableNodeGraph.idle.magneticTraceSolidify': (value: unknown) => onMagneticTraceSolidify?.(value as Trace | SolidConnection),
     'frnlEditableNodeGraph.idle.predictiveSolidify': (value: unknown) => onPredictiveSolidify?.(String(value)),
     'frnlEditableNodeGraph.idle.predictiveSolidifyAll': () => onPredictiveSolidifyAll?.(),
@@ -171,7 +180,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     'frnlEditableNodeGraph.disabled.predictiveSolidify': () => {},
     'frnlEditableNodeGraph.disabled.predictiveSolidifyAll': () => {},
   }), [
-    onEdgesChange, onMagneticTraceSolidify, onNodesChange, onSelectionChange,
+    isViewportControlled, onEdgesChange, onMagneticTraceSolidify, onNodesChange, onSelectionChange,
     onViewportChange, onPredictiveSolidify, onPredictiveSolidifyAll
   ]);
 
@@ -327,7 +336,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
       <NodeGraphCanvas
         nodes={nodes}
         edges={edges}
-        viewport={viewport}
+        viewport={effectiveViewport}
         selectedNodeIds={selectedNodeIds}
         availableNodeTypes={availableNodeTypes}
         onNodesChange={(next) => frnl.events.nodesChange(next)}
@@ -345,8 +354,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
               const source = nodeMap.get(trace.sourceNodeId);
               const target = nodeMap.get(trace.targetNodeId);
               if (!source || !target) return null;
-              const a = socketPoint(source, trace.sourceHandleId, true, viewport);
-              const b = socketPoint(target, trace.targetHandleId, false, viewport);
+              const a = socketPoint(source, trace.sourceHandleId, true, effectiveViewport);
+              const b = socketPoint(target, trace.targetHandleId, false, effectiveViewport);
               return (
                 <line
                   key={trace.id}
@@ -364,8 +373,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
               const source = nodeMap.get(trace.sourceNodeId);
               const target = nodeMap.get(trace.targetNodeId);
               if (!source || !target) return null;
-              const a = socketPoint(source, trace.sourceHandleId, true, viewport);
-              const b = socketPoint(target, trace.targetHandleId, false, viewport);
+              const a = socketPoint(source, trace.sourceHandleId, true, effectiveViewport);
+              const b = socketPoint(target, trace.targetHandleId, false, effectiveViewport);
               const midX = (a.x + b.x) / 2;
               const midY = (a.y + b.y) / 2;
               return (
@@ -421,11 +430,11 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
             if (!parent) return null;
             const ghostNode = ghost.prototypeNode as GraphNode;
             const a = trace.isFromGhostToParent
-              ? socketPoint(ghostNode, trace.sourceHandleId, true, viewport)
-              : socketPoint(parent, trace.sourceHandleId, true, viewport);
+              ? socketPoint(ghostNode, trace.sourceHandleId, true, effectiveViewport)
+              : socketPoint(parent, trace.sourceHandleId, true, effectiveViewport);
             const b = trace.isFromGhostToParent
-              ? socketPoint(parent, trace.targetHandleId, false, viewport)
-              : socketPoint(ghostNode, trace.targetHandleId, false, viewport);
+              ? socketPoint(parent, trace.targetHandleId, false, effectiveViewport)
+              : socketPoint(ghostNode, trace.targetHandleId, false, effectiveViewport);
             return <line key={trace.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={trace.color ?? 'var(--skipo-accent, #61afef)'} strokeWidth={2} strokeDasharray="4 4" opacity={0.32} />;
           })}
         </svg>
@@ -446,8 +455,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
           <div aria-label="Predictive nodes" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45 }}>
             {predictive.ghostNodes.map((ghost: any) => {
               const position = ghost.worldPosition ?? [ghost.prototypeNode?.position?.x ?? 0, 0, ghost.prototypeNode?.position?.y ?? 0];
-              const x = Number(position[0]) * viewport.zoom + viewport.panX;
-              const y = Number(position[2] ?? position[1] ?? 0) * viewport.zoom + viewport.panY;
+              const x = Number(position[0]) * effectiveViewport.zoom + effectiveViewport.panX;
+              const y = Number(position[2] ?? position[1] ?? 0) * effectiveViewport.zoom + effectiveViewport.panY;
               return (
                 <button
                   key={ghost.id}

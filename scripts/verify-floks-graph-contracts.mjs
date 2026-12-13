@@ -5,6 +5,8 @@ import path from 'node:path';
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx']);
 const IGNORED_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.next', '.turbo', 'coverage', 'api']);
 const GRAPH_COMPONENT_RE = /<\s*(?:FrnlEditableNodeGraph|NodeGraphCanvas)\b/g;
+const BUTTON_TAG_RE = /<\s*(button|BaseButton|frnlButton|IconOnlyButton)\b/g;
+const TEST_FILE_RE = /\.(?:test|spec)\.[jt]sx?$/;
 
 function walkFiles(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -109,6 +111,118 @@ function extractJsxPropExpression(tagText, propName) {
   return null;
 }
 
+function hasTruthyBooleanProp(tagText, propName) {
+  const exprProp = extractJsxPropExpression(tagText, propName);
+  if (exprProp) {
+    return exprProp.expr !== 'false';
+  }
+  const bareRe = new RegExp(`\\b${propName}(?=\\s|/?>)`);
+  return bareRe.test(tagText);
+}
+
+function extractJsxChildren(source, childrenStart, tagName) {
+  const openRe = new RegExp(`<\\s*${tagName}\\b`);
+  const closeRe = new RegExp(`</\\s*${tagName}\\s*>`);
+  let depth = 1;
+  let i = childrenStart;
+  let braceDepth = 0;
+  let quote = null;
+  let escaped = false;
+
+  while (i < source.length) {
+    const ch = source[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (braceDepth > 0) {
+      if (ch === "'" || ch === '"' || ch === '`') quote = ch;
+      else if (ch === '{') braceDepth += 1;
+      else if (ch === '}') braceDepth -= 1;
+      i += 1;
+      continue;
+    }
+    if (ch === '{') {
+      braceDepth = 1;
+      i += 1;
+      continue;
+    }
+    if (ch === '<') {
+      const rest = source.slice(i);
+      const closeMatch = closeRe.exec(rest);
+      if (closeMatch && closeMatch.index === 0) {
+        depth -= 1;
+        if (depth === 0) {
+          return source.slice(childrenStart, i);
+        }
+        i += closeMatch[0].length;
+        continue;
+      }
+      const openMatch = openRe.exec(rest);
+      if (openMatch && openMatch.index === 0) {
+        const nestedTag = extractOpeningTag(source, i);
+        if (!nestedTag.endsWith('/>')) {
+          depth += 1;
+        }
+        i += nestedTag.length;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  return '';
+}
+
+function extractInlineButtonText(childrenSource) {
+  if (!childrenSource || !childrenSource.trim()) return '';
+  // Remove JSX comments {/* ... */}
+  let cleaned = childrenSource.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  // Extract text from JSX expressions {...} when they are string literals or non-icon expressions
+  let out = '';
+  let i = 0;
+  while (i < cleaned.length) {
+    if (cleaned[i] === '{') {
+      let depth = 1;
+      let j = i + 1;
+      let quote = null;
+      let escaped = false;
+      while (j < cleaned.length && depth > 0) {
+        const ch = cleaned[j];
+        if (quote) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === quote) quote = null;
+        } else if (ch === "'" || ch === '"' || ch === '`') {
+          quote = ch;
+        } else if (ch === '{') {
+          depth += 1;
+        } else if (ch === '}') {
+          depth -= 1;
+        }
+        j += 1;
+      }
+      const inner = cleaned.slice(i + 1, j - 1).trim();
+      const strMatch = inner.match(/^(['"`])([\s\S]*)\1$/);
+      if (strMatch) {
+        out += ` ${strMatch[2]} `;
+      } else if (inner && !inner.includes('<') && !/\bicon\b/i.test(inner)) {
+        out += ` {${inner}} `;
+      }
+      i = j;
+      continue;
+    }
+    out += cleaned[i];
+    i += 1;
+  }
+  // Strip SVG / icon tags and HTML tags while keeping inner text of span/strong/etc.
+  out = out.replace(/<\s*(?:svg|img)\b[\s\S]*?(?:\/>|<\/\s*(?:svg|img)\s*>)/gi, ' ');
+  out = out.replace(/<[^>]+>/g, ' ');
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 export function checkFloksGraphContractSource(source, filePath) {
   const violations = [];
   GRAPH_COMPONENT_RE.lastIndex = 0;
@@ -197,21 +311,94 @@ export function checkFloksGraphContractSource(source, filePath) {
   return violations;
 }
 
+export function checkFloksButtonContractSource(source, filePath) {
+  const violations = [];
+  const warnings = [];
+  const normalizedPath = filePath.replace(/\\/g, '/');
+
+  if (
+    TEST_FILE_RE.test(normalizedPath) ||
+    normalizedPath.includes('packages/ui/src/components/base/') ||
+    normalizedPath.includes('packages/ui/src/frnl/')
+  ) {
+    return { violations, warnings };
+  }
+
+  BUTTON_TAG_RE.lastIndex = 0;
+  let match;
+  while ((match = BUTTON_TAG_RE.exec(source)) !== null) {
+    const tagName = match[1];
+    const tagStart = match.index;
+    const tagText = extractOpeningTag(source, tagStart);
+    const line = lineNumberAt(source, tagStart);
+
+    if (tagName === 'button') {
+      violations.push({
+        ruleId: 'floks/raw-html-button',
+        filePath,
+        line,
+        message:
+          'Raw <button> element is forbidden in app UI. Use <BaseButton> or <frnlButton> from @ultrst-armada/floks/ui so labels route to the bottom bar.',
+      });
+      continue;
+    }
+
+    const hasOverride = hasTruthyBooleanProp(tagText, 'allowTextLabel');
+    if (hasOverride) {
+      warnings.push({
+        ruleId: 'floks/button-text-label-override',
+        filePath,
+        line,
+        message:
+          `Text-label override (allowTextLabel) on <${tagName}>; standard Floks/Skipo buttons must be icon-only with labels routed to the bottom bar.`,
+      });
+      continue;
+    }
+
+    if (!tagText.endsWith('/>')) {
+      const childrenSource = extractJsxChildren(source, tagStart + tagText.length, tagName);
+      const inlineText = extractInlineButtonText(childrenSource);
+      if (inlineText) {
+        violations.push({
+          ruleId: 'floks/button-inline-text-forbidden',
+          filePath,
+          line,
+          message:
+            `Inline text "${inlineText}" on <${tagName}> without allowTextLabel. Move the text to the "label" prop (routed to the bottom bar) and provide an "icon" prop.`,
+        });
+      }
+    }
+  }
+
+  return { violations, warnings };
+}
+
 export function verifyFloksGraphContracts(rootDir = process.cwd()) {
   const absRoot = path.resolve(rootDir);
   const files = walkFiles(absRoot);
   const violations = [];
+  const warnings = [];
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
-    if (!source.includes('FrnlEditableNodeGraph') && !source.includes('NodeGraphCanvas')) {
-      continue;
-    }
     const relPath = path.relative(absRoot, file).split(path.sep).join('/');
-    violations.push(...checkFloksGraphContractSource(source, relPath));
+    if (source.includes('FrnlEditableNodeGraph') || source.includes('NodeGraphCanvas')) {
+      violations.push(...checkFloksGraphContractSource(source, relPath));
+    }
+    if (
+      source.includes('<button') ||
+      source.includes('<BaseButton') ||
+      source.includes('<frnlButton') ||
+      source.includes('<IconOnlyButton')
+    ) {
+      const buttonCheck = checkFloksButtonContractSource(source, relPath);
+      violations.push(...buttonCheck.violations);
+      warnings.push(...buttonCheck.warnings);
+    }
   }
   return {
     ok: violations.length === 0,
     filesScanned: files.length,
     violations,
+    warnings,
   };
 }
