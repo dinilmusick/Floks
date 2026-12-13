@@ -8,13 +8,14 @@ import { canvasToScreen, isNodeInCenterDeadZone, getCenterPanForNode, getNodesIn
 import { CompatibleNodePicker } from './node-graph-ui/widgets/CompatibleNodePicker.js';
 import { NodeSearchPalette } from './node-graph-ui/widgets/NodeSearchPalette.js';
 import { CanvasContextMenu } from './node-graph-ui/widgets/CanvasContextMenu.js';
+import { assertFloksSelectedNodeIds } from './frnl-editable-node-graph/selectionContract.js';
 
 export interface NodeGraphCanvasProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
   viewport: ViewportState;
   config?: NodeGraphConfig;
-  selectedNodeIds: Set<string>;
+  selectedNodeIds: ReadonlySet<string>;
   availableNodeTypes?: NodeDefinition[];
   onNodesChange?: (nodes: GraphNode[]) => void;
   onEdgesChange?: (edges: GraphEdge[]) => void;
@@ -38,6 +39,8 @@ export function NodeGraphCanvas({
   onSelectionChange,
   getSocketTelemetry
 }: NodeGraphCanvasProps) {
+  const validatedSelectedNodeIds = assertFloksSelectedNodeIds(selectedNodeIds, 'NodeGraphCanvas');
+  selectedNodeIds = validatedSelectedNodeIds;
   const containerRef = useRef<HTMLDivElement>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [dragNodeId, setDragNodeId] = useState<string | null>(null);
