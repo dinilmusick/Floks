@@ -1,8 +1,8 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import { FrnlEditableNodeGraph } from '@floks/canvas-ui';
-import { checkFloksButtonContractSource } from '../scripts/verify-floks-graph-contracts.mjs';
+import { FrnlEditableNodeGraph, GraphToolbar, resetNodeGraphPolicyWarnings } from '@floks/canvas-ui';
+import { checkFloksButtonContractSource, checkFloksNodeGraphControlsSource } from '../scripts/verify-floks-graph-contracts.mjs';
 
 describe('FrnlEditableNodeGraph mandatory uncontrolled viewport panning', () => {
   it('pans on middle-mouse drag even when viewport and onViewportChange are omitted', () => {
@@ -69,5 +69,93 @@ describe('floks-check icon-only button contract', () => {
     expect(res.violations).toEqual([]);
     expect(res.warnings).toHaveLength(1);
     expect(res.warnings[0]?.ruleId).toBe('floks/button-text-label-override');
+  });
+});
+
+describe('FrnlEditableNodeGraph interactive node details panel & floating toolbar prohibition', () => {
+  it('opens an interactive details panel with editable label, delete button, and full renderNodeDetails helpers', () => {
+    const onNodesChange = vi.fn();
+    const onEdgesChange = vi.fn();
+    const initialNodes = [
+      {
+        id: 'sel-1',
+        type: 'selector',
+        label: 'Selector',
+        position: { x: 100, y: 100 },
+        inputs: [],
+        outputs: [{ id: 'out-0', label: 'Out 1', type: 'output', dataType: 'EXECUTION_FLOW' }],
+        data: { selection: 0 },
+      } as any,
+    ];
+
+    const { getByLabelText, getByTestId } = render(
+      <FrnlEditableNodeGraph
+        nodes={initialNodes}
+        edges={[]}
+        selectedNodeIds={new Set(['sel-1'])}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        renderNodeDetails={(node, helpers) => (
+          <button
+            type="button"
+            data-testid="bump-selection"
+            onClick={() => helpers.updateNodeData({ selection: Number(node.data?.selection ?? 0) + 1 })}
+          >
+            Bump
+          </button>
+        )}
+      />
+    );
+
+    const labelInput = getByLabelText('Node label') as HTMLInputElement;
+    expect(labelInput.value).toBe('Selector');
+    fireEvent.change(labelInput, { target: { value: 'Main Selector' } });
+    expect(onNodesChange).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'sel-1', label: 'Main Selector' }),
+    ]);
+
+    fireEvent.click(getByTestId('bump-selection'));
+    expect(onNodesChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ id: 'sel-1', data: { selection: 1 } }),
+    ]);
+
+    fireEvent.click(getByLabelText('Delete node'));
+    expect(onNodesChange).toHaveBeenLastCalledWith([]);
+    expect(onEdgesChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('suppresses legacy floating GraphToolbar by default and warns via Floks/NodeGraphPolicy', () => {
+    resetNodeGraphPolicyWarnings();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = render(
+      <GraphToolbar
+        settings={{ tracingEnabled: true, autoSolidify: false, attractionEnabled: true } as any}
+        onUpdateSettings={() => {}}
+        onRefreshTraces={() => {}}
+        onLockAllConnections={() => {}}
+      />
+    );
+    expect(container.firstChild).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('floks/node-graph-floating-toolbar-forbidden'));
+    warnSpy.mockRestore();
+  });
+
+  it('flags floating toolbars and external node controls in floks-check', () => {
+    const toolbar = checkFloksNodeGraphControlsSource('<GraphToolbar settings={s} />', 'src/Graph.tsx');
+    expect(toolbar.violations[0]?.ruleId).toBe('floks/node-graph-floating-toolbar-forbidden');
+
+    const overlay = checkFloksNodeGraphControlsSource(
+      `<section><div style={{ position: 'absolute', top: 12, left: 12 }}><MidiInputControls /></div><FrnlEditableNodeGraph nodes={n} edges={e} /></section>`,
+      'src/Graph.tsx'
+    );
+    expect(overlay.violations.some((v: any) => v.ruleId === 'floks/node-graph-floating-toolbar-forbidden')).toBe(true);
+    expect(overlay.warnings.some((w: any) => w.ruleId === 'floks/node-graph-external-controls-warning')).toBe(true);
+
+    const clean = checkFloksNodeGraphControlsSource(
+      `<section><FrnlEditableNodeGraph nodes={n} edges={e} renderNodeDetails={(n, h) => <Panel node={n} helpers={h} />} /></section>`,
+      'src/CleanGraph.tsx'
+    );
+    expect(clean.violations).toEqual([]);
+    expect(clean.warnings).toEqual([]);
   });
 });
