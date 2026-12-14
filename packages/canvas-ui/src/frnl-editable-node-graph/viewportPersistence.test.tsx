@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { GraphEdge, GraphNode } from '@floks/contracts';
-import { FloksFrnlProvider } from '@floks/ui';
 import { FrnlEditableNodeGraph } from './FrnlEditableNodeGraph.js';
 import {
   clearPersistedViewport,
@@ -35,15 +34,13 @@ describe('Node graph viewport persistence', () => {
     const onViewportChange = vi.fn();
 
     const view = render(
-      <FloksFrnlProvider>
-        <FrnlEditableNodeGraph
-          viewportPersistenceKey="kone:song:42"
-          nodes={[]}
-          edges={[]}
-          viewport={{ panX: 0, panY: 0, zoom: 1 }}
-          onViewportChange={onViewportChange}
-        />
-      </FloksFrnlProvider>,
+      <FrnlEditableNodeGraph
+        viewportPersistenceKey="kone:song:42"
+        nodes={[]}
+        edges={[]}
+        viewport={{ panX: 0, panY: 0, zoom: 1 }}
+        onViewportChange={onViewportChange}
+      />,
     );
 
     expect(onViewportChange).toHaveBeenCalledWith({ panX: 210, panY: -95, zoom: 1.65 });
@@ -54,14 +51,12 @@ describe('Node graph viewport persistence', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     render(
-      <FloksFrnlProvider>
-        <FrnlEditableNodeGraph
-          viewportPersistenceKey="kone:override"
-          persistViewport={false}
-          nodes={[]}
-          edges={[]}
-        />
-      </FloksFrnlProvider>,
+      <FrnlEditableNodeGraph
+        viewportPersistenceKey="kone:override"
+        persistViewport={false}
+        nodes={[]}
+        edges={[]}
+      />,
     );
 
     expect(warnSpy).toHaveBeenCalledWith(
@@ -90,16 +85,14 @@ describe('Node graph viewport persistence', () => {
     const onGraphChange = vi.fn();
 
     render(
-      <FloksFrnlProvider>
-        <FrnlEditableNodeGraph
-          viewportPersistenceKey="kone:solidify-test"
-          nodes={[startNode]}
-          edges={[] as GraphEdge[]}
-          selectedNodeIds={new Set(['node-start'])}
-          availableNodeTypes={availableNodeTypes}
-          onGraphChange={onGraphChange}
-        />
-      </FloksFrnlProvider>,
+      <FrnlEditableNodeGraph
+        viewportPersistenceKey="kone:solidify-test"
+        nodes={[startNode]}
+        edges={[] as GraphEdge[]}
+        selectedNodeIds={new Set(['node-start'])}
+        availableNodeTypes={availableNodeTypes}
+        onGraphChange={onGraphChange}
+      />,
     );
 
     // Activate predictive mode via keyboard shortcut
