@@ -1,8 +1,10 @@
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import type { MonacoCompletionProvider, MonacoDiagnostic, MonacoDocument } from '@floks/contracts';
 import { MonacoEditor, type MonacoIdeServicePort } from './MonacoEditor.js';
 import type { MonacoExtraLib } from './useMonaco.js';
+
+const EMPTY_DIAGNOSTICS: MonacoDiagnostic[] = [];
 
 export interface FloksCodeBlockEditorProps {
   value: string;
@@ -60,7 +62,7 @@ export const FloksCodeBlockEditor: React.FC<FloksCodeBlockEditorProps> = ({
   sessionId,
   uri,
   ideService,
-  diagnostics = [],
+  diagnostics = EMPTY_DIAGNOSTICS,
   completionProvider,
   onValidate,
   onDiagnosticsChange,
@@ -91,10 +93,13 @@ export const FloksCodeBlockEditor: React.FC<FloksCodeBlockEditorProps> = ({
     [liveDiagnostics],
   );
 
-  const handleDiagnostics = (next: MonacoDiagnostic[]) => {
-    setLiveDiagnostics(next);
-    onDiagnosticsChange?.(next);
-  };
+  const handleDiagnostics = useCallback(
+    (next: MonacoDiagnostic[]) => {
+      setLiveDiagnostics(next);
+      onDiagnosticsChange?.(next);
+    },
+    [onDiagnosticsChange],
+  );
 
   return (
     <div
