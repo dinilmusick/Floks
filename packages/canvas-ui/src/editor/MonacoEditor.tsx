@@ -38,9 +38,11 @@ export interface MonacoEditorProps extends EditorConfig {
   width?: string | number;
 }
 
+const EMPTY_DIAGNOSTICS: MonacoDiagnostic[] = [];
+
 export function MonacoEditor({
   value, language = 'javascript', readOnly = false, minimap = false, theme = 'skipo-dark',
-  fontSize = 14, sessionId, uri, ideService, diagnostics = [], completionProvider, onValidate, onDiagnosticsChange, onServiceError, onChange,
+  fontSize = 14, sessionId, uri, ideService, diagnostics = EMPTY_DIAGNOSTICS, completionProvider, onValidate, onDiagnosticsChange, onServiceError, onChange,
   enableJsLint = true, extraLibs, ariaLabel, height = '100%', width = '100%',
 }: MonacoEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,6 +56,7 @@ export function MonacoEditor({
   const completionProviderRef = useRef(completionProvider);
   const validateRef = useRef(onValidate);
   const diagnosticsChangeRef = useRef(onDiagnosticsChange);
+  const lastDiagnosticsKeyRef = useRef<string | null>(null);
   const errorRef = useRef(onServiceError);
   const onChangeRef = useRef(onChange);
   completionProviderRef.current = completionProvider;
@@ -73,8 +76,31 @@ export function MonacoEditor({
   );
 
   useEffect(() => {
+    const key = activeDiagnostics
+      .map((d) => `${d.severity}:${d.code ?? ''}:${d.startLineNumber}:${d.startColumn}:${d.endLineNumber}:${d.endColumn}:${d.message}`)
+      .join('\n');
+    if (key === lastDiagnosticsKeyRef.current) return;
+    lastDiagnosticsKeyRef.current = key;
     diagnosticsChangeRef.current?.(activeDiagnostics);
   }, [activeDiagnostics]);
+
+  useEffect(() => {
+    const validate = validateRef.current;
+    if (!validate) return;
+    const sequence = ++validationRunRef.current;
+    const currentSessionId = sessionRef.current || sessionId || 'editor';
+    const document: MonacoDocument = {
+      uri: uri || `inmemory://${currentSessionId}`,
+      language,
+      value,
+      version: sequence,
+      diagnostics: [],
+    };
+    void validate(document).then((nextDiagnostics) => {
+      if (sequence !== validationRunRef.current) return;
+      setValidationDiagnostics(nextDiagnostics);
+    }).catch((error) => errorRef.current?.(error));
+  }, [value, language, uri, sessionId, onValidate]);
 
   useEffect(() => {
     if (!monaco) return;
