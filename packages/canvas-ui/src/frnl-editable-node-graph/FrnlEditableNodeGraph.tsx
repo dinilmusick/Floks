@@ -12,8 +12,10 @@ import { assertFloksSelectedNodeIds } from './selectionContract.js';
 import {
   assertNoNodeGraphChildren,
   detectSiblingFloatingOverlays,
+  warnNodeGraphViewportPersistenceOverride,
   type NodeDetailsRenderHelpers,
 } from './nodeGraphControlsPolicy.js';
+import { loadPersistedViewport, savePersistedViewport } from './viewportPersistence.js';
 
 export interface FrnlEditableNodeGraphProps {
   id?: string;
@@ -21,6 +23,10 @@ export interface FrnlEditableNodeGraphProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
   viewport?: ViewportState;
+  /** Persist zoom and pan across tab switches and nested graph traversal (default: true). Setting false emits a policy warning. */
+  persistViewport?: boolean;
+  /** Stable key used to persist zoom and pan per graph instance (defaults to `id`). */
+  viewportPersistenceKey?: string;
   selectedNodeIds?: ReadonlySet<string>;
   availableNodeTypes?: NodeDefinition[];
   magneticEnabled?: boolean;
@@ -35,6 +41,8 @@ export interface FrnlEditableNodeGraphProps {
   style?: React.CSSProperties;
   onNodesChange?: (nodes: GraphNode[]) => void;
   onEdgesChange?: (edges: GraphEdge[]) => void;
+  /** Atomic callback invoked when both nodes and edges change together (e.g. Solidify All or node deletion). */
+  onGraphChange?: (nodes: GraphNode[], edges: GraphEdge[]) => void;
   onViewportChange?: (viewport: ViewportState) => void;
   onSelectionChange?: (selectedIds: Set<string>) => void;
   onNodeDoubleClick?: (nodeId: string) => void;
@@ -99,12 +107,79 @@ function socketPoint(node: GraphNode, socketId: string, output: boolean, viewpor
   };
 }
 
+function materializePredictiveGhostBatch(
+  ghosts: any[],
+  existingNodes: GraphNode[],
+  existingEdges: GraphEdge[],
+): { nodes: GraphNode[]; edges: GraphEdge[]; addedNodes: GraphNode[]; addedEdges: GraphEdge[] } {
+  const nextNodes = [...existingNodes];
+  const nextEdges = [...existingEdges];
+  const nodeIds = new Set(existingNodes.map((n) => n.id));
+  const edgeKeys = new Set(
+    existingEdges.map((e) => `${e.source}:${e.sourceSocket ?? ''}->${e.target}:${e.targetSocket ?? ''}`)
+  );
+  const addedNodes: GraphNode[] = [];
+  const addedEdges: GraphEdge[] = [];
+
+  for (let idx = 0; idx < ghosts.length; idx += 1) {
+    const ghost = ghosts[idx];
+    if (!ghost) continue;
+    const rawProto = ghost.prototypeNode as GraphNode | undefined;
+    const position = rawProto?.position ?? {
+      x: Number(ghost.worldPosition?.[0] ?? 0),
+      y: Number(ghost.worldPosition?.[2] ?? ghost.worldPosition?.[1] ?? 0),
+    };
+    const proto: GraphNode = rawProto
+      ? { ...rawProto, position: { x: Number(rawProto.position?.x ?? position.x), y: Number(rawProto.position?.y ?? position.y) } }
+      : {
+          id: String(ghost.id || `node-${Date.now()}-${idx}`),
+          type: String(ghost.spawnType || 'node'),
+          label: String(ghost.label || ghost.spawnType || 'Node'),
+          position,
+          inputs: [],
+          outputs: [],
+        } as GraphNode;
+
+    if (!nodeIds.has(proto.id)) {
+      nodeIds.add(proto.id);
+      nextNodes.push(proto);
+      addedNodes.push(proto);
+    }
+
+    if (ghost.parentNodeId && ghost.matchingSocketId && ghost.parentSocketId) {
+      const isGhostToParent = ghost.parentSocketPolarity === 'input';
+      const source = isGhostToParent ? proto.id : String(ghost.parentNodeId);
+      const sourceSocket = isGhostToParent ? String(ghost.matchingSocketId) : String(ghost.parentSocketId);
+      const target = isGhostToParent ? String(ghost.parentNodeId) : proto.id;
+      const targetSocket = isGhostToParent ? String(ghost.parentSocketId) : String(ghost.matchingSocketId);
+      const key = `${source}:${sourceSocket}->${target}:${targetSocket}`;
+      if (!edgeKeys.has(key)) {
+        edgeKeys.add(key);
+        const newEdge: GraphEdge = {
+          id: `edge-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          source,
+          sourceSocket,
+          target,
+          targetSocket,
+          locked: true,
+        };
+        nextEdges.push(newEdge);
+        addedEdges.push(newEdge);
+      }
+    }
+  }
+
+  return { nodes: nextNodes, edges: nextEdges, addedNodes, addedEdges };
+}
+
 export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   id = 'frnlEditableNodeGraph',
   parentId,
   nodes,
   edges,
   viewport,
+  persistViewport = true,
+  viewportPersistenceKey,
   selectedNodeIds: rawSelectedNodeIds,
   availableNodeTypes,
   magneticEnabled = true,
@@ -117,6 +192,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   style,
   onNodesChange,
   onEdgesChange,
+  onGraphChange,
   onViewportChange,
   onSelectionChange,
   onNodeDoubleClick,
@@ -128,6 +204,10 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   children,
 }) => {
   assertNoNodeGraphChildren(children, 'FrnlEditableNodeGraph');
+  if (persistViewport === false) {
+    warnNodeGraphViewportPersistenceOverride('FrnlEditableNodeGraph');
+  }
+  const effectiveViewportKey = viewportPersistenceKey || id;
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     detectSiblingFloatingOverlays(rootRef.current);
@@ -137,13 +217,59 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     [rawSelectedNodeIds]
   );
   const store = useFloksFrnlStore();
-  const [uncontrolledViewport, setUncontrolledViewport] = useState<ViewportState>(() => viewport ?? { panX: 0, panY: 0, zoom: 1 });
+  const [uncontrolledViewport, setUncontrolledViewport] = useState<ViewportState>(() => {
+    if (persistViewport) {
+      const persisted = loadPersistedViewport(effectiveViewportKey);
+      if (persisted) return persisted;
+    }
+    return viewport ?? { panX: 0, panY: 0, zoom: 1 };
+  });
   const isViewportControlled = viewport !== undefined && onViewportChange !== undefined;
   const effectiveViewport = isViewportControlled ? viewport : uncontrolledViewport;
+
+  useEffect(() => {
+    if (!persistViewport) return;
+    const persisted = loadPersistedViewport(effectiveViewportKey);
+    if (!persisted) return;
+    if (isViewportControlled) {
+      if (
+        persisted.panX !== viewport.panX ||
+        persisted.panY !== viewport.panY ||
+        persisted.zoom !== viewport.zoom
+      ) {
+        onViewportChange(persisted);
+      }
+    } else {
+      setUncontrolledViewport(persisted);
+    }
+  }, [effectiveViewportKey, persistViewport]);
+
   const [traces, setTraces] = useState<Trace[]>([]);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
   const [isDetailsPinned, setIsDetailsPinned] = useState(false);
   const manager = useMemo(() => new MagneticGraphManager(magneticCutoff), [magneticCutoff]);
+
+  const commitGraphUpdate = (nextNodes: GraphNode[], nextEdges: GraphEdge[]) => {
+    if (onGraphChange) {
+      onGraphChange(nextNodes, nextEdges);
+      return;
+    }
+    onNodesChange?.(nextNodes);
+    onEdgesChange?.(nextEdges);
+  };
+
+  const handleSolidifyPredictiveBatch = (ghosts: any[]) => {
+    if (!ghosts || ghosts.length === 0) return;
+    if (onPredictiveSolidify) {
+      for (const ghost of ghosts) onPredictiveSolidify(ghost.id, ghost);
+      return;
+    }
+    if (!onGraphChange && !onNodesChange) return;
+    const materialized = materializePredictiveGhostBatch(ghosts, nodes, edges);
+    if (materialized.addedNodes.length > 0 || materialized.addedEdges.length > 0) {
+      commitGraphUpdate(materialized.nodes, materialized.edges);
+    }
+  };
 
   const predictive = usePredictiveGraph2D({
     nodes: nodes as any,
@@ -151,9 +277,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     selectedNodeId: selectedNodeIds.size === 1 ? Array.from(selectedNodeIds)[0] : null,
     selectedNodeIds: Array.from(selectedNodeIds),
     availableNodeTypes,
-    onSolidifyPredictiveNodes: (ghosts) => {
-      for (const ghost of ghosts) onPredictiveSolidify?.(ghost.id, ghost);
-    },
+    onSolidifyPredictiveNodes: handleSolidifyPredictiveBatch,
   });
 
   useEffect(() => {
@@ -177,6 +301,9 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     'frnlEditableNodeGraph.idle.selectionChange': (value: unknown) => onSelectionChange?.(value as Set<string>),
     'frnlEditableNodeGraph.idle.viewportChange': (value: unknown) => {
       const next = value as ViewportState;
+      if (persistViewport) {
+        savePersistedViewport(effectiveViewportKey, next);
+      }
       if (!isViewportControlled) {
         setUncontrolledViewport(next);
       }
@@ -193,8 +320,8 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
     'frnlEditableNodeGraph.disabled.predictiveSolidify': () => {},
     'frnlEditableNodeGraph.disabled.predictiveSolidifyAll': () => {},
   }), [
-    isViewportControlled, onEdgesChange, onMagneticTraceSolidify, onNodesChange, onSelectionChange,
-    onViewportChange, onPredictiveSolidify, onPredictiveSolidifyAll
+    effectiveViewportKey, isViewportControlled, onEdgesChange, onMagneticTraceSolidify, onNodesChange,
+    onSelectionChange, onViewportChange, onPredictiveSolidify, onPredictiveSolidifyAll, persistViewport
   ]);
 
   const frnl = useFrnlComponent({
@@ -277,28 +404,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   };
 
   const handleSolidifyPredictiveGhost = (ghost: any) => {
-    if (onPredictiveSolidify) {
-      onPredictiveSolidify(ghost.id, ghost);
-      return;
-    }
-    const proto = ghost?.prototypeNode as GraphNode | undefined;
-    if (!proto || !onNodesChange) return;
-    const nodeExists = nodes.some((n) => n.id === proto.id);
-    if (!nodeExists) {
-      frnl.events.nodesChange([...nodes, proto]);
-    }
-    if (onEdgesChange && ghost.parentNodeId && ghost.matchingSocketId && ghost.parentSocketId) {
-      const isGhostToParent = ghost.parentSocketPolarity === 'input';
-      const newEdge: GraphEdge = {
-        id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        source: isGhostToParent ? proto.id : ghost.parentNodeId,
-        sourceSocket: isGhostToParent ? ghost.matchingSocketId : ghost.parentSocketId,
-        target: isGhostToParent ? ghost.parentNodeId : proto.id,
-        targetSocket: isGhostToParent ? ghost.parentSocketId : ghost.matchingSocketId,
-        locked: true,
-      };
-      frnl.events.edgesChange([...edges, newEdge]);
-    }
+    handleSolidifyPredictiveBatch([ghost]);
   };
 
   const effectiveGetSocketTelemetry = useMemo(() => {
@@ -349,8 +455,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
       const nextEdges = edges.filter(
         (edge) => edge.source !== inspectedNode.id && edge.target !== inspectedNode.id
       );
-      frnl.events.nodesChange(nextNodes);
-      frnl.events.edgesChange(nextEdges);
+      commitGraphUpdate(nextNodes, nextEdges);
       const nextSelected = new Set(selectedNodeIds);
       nextSelected.delete(inspectedNode.id);
       frnl.events.selectionChange(nextSelected);
@@ -499,7 +604,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
             <button type="button" onClick={predictive.prevScenario} style={{ minWidth: 34, minHeight: 34, padding: '4px 8px', touchAction: 'manipulation' }}>←</button>
             <span style={{ padding: '4px 8px', fontSize: 11 }}>Scenario {predictive.scenarioIndex + 1}</span>
             <button type="button" onClick={predictive.nextScenario} style={{ minWidth: 34, minHeight: 34, padding: '4px 8px', touchAction: 'manipulation' }}>→</button>
-            <button type="button" onClick={() => { predictive.solidifyAll(); onPredictiveSolidifyAll?.(predictive.ghostNodes as any[]); }} style={{ minHeight: 34, padding: '4px 10px', touchAction: 'manipulation' }}>Solidify all</button>
+            <button type="button" onClick={() => { const ghosts = predictive.ghostNodes as any[]; predictive.solidifyAll(); onPredictiveSolidifyAll?.(ghosts); predictive.close(); }} style={{ minHeight: 34, padding: '4px 10px', touchAction: 'manipulation' }}>Solidify all</button>
           </div>
           <div aria-label="Predictive nodes" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45 }}>
             {predictive.ghostNodes.map((ghost: any) => {
@@ -705,7 +810,7 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
           style={{ position: 'absolute', left: 10, bottom: 'max(60px, calc(env(safe-area-inset-bottom) + 52px))', zIndex: 60, display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 'calc(100% - 20px)', pointerEvents: 'auto' }}
         >
           {Array.from(predictive.selectedNodesWithGhosts.entries()).map(([nodeId, ghosts]) => (
-            <button key={nodeId} type="button" style={{ minHeight: 36, padding: '6px 10px', touchAction: 'manipulation' }} onClick={() => { predictive.solidifyAllForNode(nodeId); onPredictiveSolidifyAllForNode?.(nodeId, ghosts as any[]); }}>
+            <button key={nodeId} type="button" style={{ minHeight: 36, padding: '6px 10px', touchAction: 'manipulation' }} onClick={() => { predictive.solidifyAllForNode(nodeId); onPredictiveSolidifyAllForNode?.(nodeId, ghosts as any[]); predictive.close(); }}>
               Solidify all for {nodeId} ({ghosts.length})
             </button>
           ))}
