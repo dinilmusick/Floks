@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { GraphEdge, GraphNode, NodeDefinition, Trace, ViewportState, SolidConnection, SpaceNode, NodeConnection } from '@floks/contracts';
 import { ConnectionRuleStore, MagneticGraphManager } from '@floks/contracts';
 import { defineFrnlComponent } from '@ultrst-armada/frnlts';
@@ -9,6 +9,11 @@ import { useFloksFrnlStore } from '@floks/ui';
 import { NodeGraphCanvas } from '../NodeGraphCanvas.js';
 import { usePredictiveGraph2D } from '../predictive/usePredictiveGraph2D.js';
 import { assertFloksSelectedNodeIds } from './selectionContract.js';
+import {
+  assertNoNodeGraphChildren,
+  detectSiblingFloatingOverlays,
+  type NodeDetailsRenderHelpers,
+} from './nodeGraphControlsPolicy.js';
 
 export interface FrnlEditableNodeGraphProps {
   id?: string;
@@ -23,7 +28,9 @@ export interface FrnlEditableNodeGraphProps {
   magneticCutoff?: number;
   signalTelemetryEnabled?: boolean;
   getSocketTelemetry?: (node: GraphNode, socketId: string, isOutput: boolean) => unknown;
-  renderNodeDetails?: (node: GraphNode) => React.ReactNode;
+  renderNodeDetails?: (node: GraphNode, helpers: NodeDetailsRenderHelpers) => React.ReactNode;
+  /** Floating child overlays on FrnlEditableNodeGraph are forbidden; put node controls in renderNodeDetails. */
+  children?: never;
   className?: string;
   style?: React.CSSProperties;
   onNodesChange?: (nodes: GraphNode[]) => void;
@@ -118,7 +125,13 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
   onPredictiveSolidify,
   onPredictiveSolidifyAllForNode,
   onPredictiveSolidifyAll,
+  children,
 }) => {
+  assertNoNodeGraphChildren(children, 'FrnlEditableNodeGraph');
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    detectSiblingFloatingOverlays(rootRef.current);
+  }, []);
   const selectedNodeIds = useMemo(
     () => assertFloksSelectedNodeIds(rawSelectedNodeIds, 'FrnlEditableNodeGraph'),
     [rawSelectedNodeIds]
@@ -316,8 +329,44 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
 
   const inspectedNode = inspectedNodeId ? nodeMap.get(inspectedNodeId) ?? null : null;
 
+  const detailsHelpers: NodeDetailsRenderHelpers | null = useMemo(() => {
+    if (!inspectedNode) return null;
+    const updateNode: NodeDetailsRenderHelpers['updateNode'] = (patch) => {
+      const nextNodes = nodes.map((candidate) => {
+        if (candidate.id !== inspectedNode.id) return candidate;
+        return typeof patch === 'function' ? patch(candidate) : { ...candidate, ...patch };
+      });
+      frnl.events.nodesChange(nextNodes);
+    };
+    const updateNodeData: NodeDetailsRenderHelpers['updateNodeData'] = (dataPatch) => {
+      updateNode((current) => ({
+        ...current,
+        data: { ...((current.data as Record<string, unknown> | undefined) ?? {}), ...dataPatch },
+      }));
+    };
+    const deleteNode: NodeDetailsRenderHelpers['deleteNode'] = () => {
+      const nextNodes = nodes.filter((candidate) => candidate.id !== inspectedNode.id);
+      const nextEdges = edges.filter(
+        (edge) => edge.source !== inspectedNode.id && edge.target !== inspectedNode.id
+      );
+      frnl.events.nodesChange(nextNodes);
+      frnl.events.edgesChange(nextEdges);
+      const nextSelected = new Set(selectedNodeIds);
+      nextSelected.delete(inspectedNode.id);
+      frnl.events.selectionChange(nextSelected);
+      setIsDetailsPinned(false);
+      setInspectedNodeId(null);
+    };
+    const closePanel: NodeDetailsRenderHelpers['closePanel'] = () => {
+      setIsDetailsPinned(false);
+      setInspectedNodeId(null);
+    };
+    return { updateNode, updateNodeData, deleteNode, closePanel };
+  }, [inspectedNode, nodes, edges, selectedNodeIds, frnl.events]);
+
   return (
     <div
+      ref={rootRef}
       id={id}
       data-frnl-component="frnlEditableNodeGraph"
       data-frnl-state={frnl.state}
@@ -504,6 +553,32 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
               <div style={{ fontSize: 10, opacity: 0.7, fontFamily: 'monospace' }}>{inspectedNode.type}</div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+              {onNodesChange && detailsHelpers && (
+                <button
+                  type="button"
+                  aria-label="Delete node"
+                  title="Delete node"
+                  onClick={() => detailsHelpers.deleteNode()}
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 5,
+                    border: '1px solid rgba(239, 68, 68, 0.45)',
+                    backgroundColor: 'transparent',
+                    color: 'var(--skipo-danger, #ef4444)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 6h18" />
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                  </svg>
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={isDetailsPinned ? 'Unpin details panel' : 'Pin details panel'}
@@ -554,7 +629,33 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {onNodesChange && detailsHelpers && (
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', opacity: 0.7 }}>Label</span>
+                <input
+                  type="text"
+                  aria-label="Node label"
+                  value={inspectedNode.label ?? inspectedNode.name ?? ''}
+                  onChange={(e) => detailsHelpers.updateNode({ label: e.target.value })}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '4px 8px',
+                    borderRadius: 5,
+                    border: '1px solid var(--skipo-border, rgba(148, 163, 184, 0.35))',
+                    backgroundColor: 'var(--skipo-bg, rgba(15, 23, 42, 0.7))',
+                    color: 'var(--skipo-text, #f8fafc)',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+            )}
+            {renderNodeDetails && detailsHelpers && (
+              <div data-floks-node-controls="true" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {renderNodeDetails(inspectedNode, detailsHelpers)}
+              </div>
+            )}
             <div style={{ fontSize: 10, opacity: 0.75, fontFamily: 'monospace' }}>
               ID: {inspectedNode.id} • ({Math.round(inspectedNode.position.x)}, {Math.round(inspectedNode.position.y)})
             </div>
@@ -593,7 +694,6 @@ export const FrnlEditableNodeGraph: React.FC<FrnlEditableNodeGraphProps> = ({
                 })}
               </div>
             )}
-            {renderNodeDetails?.(inspectedNode)}
           </div>
         </aside>
       )}
