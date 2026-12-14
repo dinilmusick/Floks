@@ -373,6 +373,90 @@ export function checkFloksButtonContractSource(source, filePath) {
   return { violations, warnings };
 }
 
+const GRAPH_TOOLBAR_TAG_RE = /<\s*GraphToolbar\b/g;
+const FLOATING_OVERLAY_STYLE_RE = /style\s*=\s*\{\{[^}]*position\s*:\s*['"](?:absolute|fixed)['"][^}]*\btop\s*:/g;
+const FLOATING_OVERLAY_TAILWIND_RE = /className\s*=\s*['"][^'"]*\b(?:absolute|fixed)\b[^'"]*\btop-[^'"]*['"]/g;
+const EXTERNAL_NODE_CONTROL_RE = /<\s*MidiInputControls\b|Decrease\s+(?:selector|multiplexer)|Increase\s+(?:selector|multiplexer)/g;
+
+export function checkFloksNodeGraphControlsSource(source, filePath) {
+  const violations = [];
+  const warnings = [];
+  const normalizedPath = filePath.replace(/\\/g, '/');
+
+  if (
+    TEST_FILE_RE.test(normalizedPath) ||
+    normalizedPath.includes('packages/canvas-ui/src/')
+  ) {
+    return { violations, warnings };
+  }
+
+  GRAPH_TOOLBAR_TAG_RE.lastIndex = 0;
+  let toolbarMatch;
+  while ((toolbarMatch = GRAPH_TOOLBAR_TAG_RE.exec(source)) !== null) {
+    const tagStart = toolbarMatch.index;
+    const tagText = extractOpeningTag(source, tagStart);
+    const line = lineNumberAt(source, tagStart);
+    if (hasTruthyBooleanProp(tagText, 'allowLegacyFloatingToolbar')) {
+      warnings.push({
+        ruleId: 'floks/node-graph-floating-toolbar-override',
+        filePath,
+        line,
+        message:
+          'Legacy floating <GraphToolbar allowLegacyFloatingToolbar> is deprecated. Move node controls into FrnlEditableNodeGraph renderNodeDetails.',
+      });
+    } else {
+      violations.push({
+        ruleId: 'floks/node-graph-floating-toolbar-forbidden',
+        filePath,
+        line,
+        message:
+          'Floating <GraphToolbar> is forbidden on node graphs. Move all individual node controls into FrnlEditableNodeGraph renderNodeDetails.',
+      });
+    }
+  }
+
+  const hasGraph = /<\s*(?:FrnlEditableNodeGraph|NodeGraphCanvas)\b/.test(source);
+  if (hasGraph) {
+    FLOATING_OVERLAY_STYLE_RE.lastIndex = 0;
+    let overlayMatch;
+    while ((overlayMatch = FLOATING_OVERLAY_STYLE_RE.exec(source)) !== null) {
+      violations.push({
+        ruleId: 'floks/node-graph-floating-toolbar-forbidden',
+        filePath,
+        line: lineNumberAt(source, overlayMatch.index),
+        message:
+          'Floating top overlay toolbar over a node graph is forbidden. Place node controls inside FrnlEditableNodeGraph renderNodeDetails.',
+      });
+    }
+
+    FLOATING_OVERLAY_TAILWIND_RE.lastIndex = 0;
+    let twMatch;
+    while ((twMatch = FLOATING_OVERLAY_TAILWIND_RE.exec(source)) !== null) {
+      violations.push({
+        ruleId: 'floks/node-graph-floating-toolbar-forbidden',
+        filePath,
+        line: lineNumberAt(source, twMatch.index),
+        message:
+          'Floating top overlay toolbar over a node graph is forbidden. Place node controls inside FrnlEditableNodeGraph renderNodeDetails.',
+      });
+    }
+
+    EXTERNAL_NODE_CONTROL_RE.lastIndex = 0;
+    let extMatch;
+    while ((extMatch = EXTERNAL_NODE_CONTROL_RE.exec(source)) !== null) {
+      warnings.push({
+        ruleId: 'floks/node-graph-external-controls-warning',
+        filePath,
+        line: lineNumberAt(source, extMatch.index),
+        message:
+          'Node-specific controls or MIDI device toolbars must not be placed on node graph toolbars. Put individual node controls inside renderNodeDetails and MIDI device setup in the Sounds section.',
+      });
+    }
+  }
+
+  return { violations, warnings };
+}
+
 export function verifyFloksGraphContracts(rootDir = process.cwd()) {
   const absRoot = path.resolve(rootDir);
   const files = walkFiles(absRoot);
@@ -381,8 +465,13 @@ export function verifyFloksGraphContracts(rootDir = process.cwd()) {
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
     const relPath = path.relative(absRoot, file).split(path.sep).join('/');
-    if (source.includes('FrnlEditableNodeGraph') || source.includes('NodeGraphCanvas')) {
-      violations.push(...checkFloksGraphContractSource(source, relPath));
+    if (source.includes('FrnlEditableNodeGraph') || source.includes('NodeGraphCanvas') || source.includes('GraphToolbar')) {
+      if (source.includes('FrnlEditableNodeGraph') || source.includes('NodeGraphCanvas')) {
+        violations.push(...checkFloksGraphContractSource(source, relPath));
+      }
+      const controlsCheck = checkFloksNodeGraphControlsSource(source, relPath);
+      violations.push(...controlsCheck.violations);
+      warnings.push(...controlsCheck.warnings);
     }
     if (
       source.includes('<button') ||
