@@ -5,6 +5,7 @@ const monacoHarness = vi.hoisted(() => ({ current: null as any }));
 
 vi.mock('./useMonaco.js', () => ({
   useMonaco: () => monacoHarness.current,
+  configureJavaScriptDefaults: vi.fn(),
 }));
 
 import { MonacoEditor } from './MonacoEditor.js';
