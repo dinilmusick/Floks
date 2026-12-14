@@ -6,8 +6,14 @@ import type {
   MonacoDiagnostic,
   MonacoDocument,
 } from '@floks/contracts';
-import { useMonaco } from './useMonaco.js';
+import { configureJavaScriptDefaults, useMonaco, type MonacoExtraLib } from './useMonaco.js';
+import { lintJavaScriptSource } from './javascriptLint.js';
 import type { EditorConfig } from './types.js';
+
+function isJavaScriptLanguage(language: string | undefined): boolean {
+  const normalized = (language ?? '').toLowerCase();
+  return normalized === 'javascript' || normalized === 'js' || normalized === 'jsx';
+}
 
 export interface MonacoIdeServicePort {
   execute<TIn = unknown, TOut = unknown>(operation: string, input?: TIn): Promise<TOut>;
@@ -20,15 +26,24 @@ export interface MonacoEditorProps extends EditorConfig {
   diagnostics?: MonacoDiagnostic[];
   completionProvider?: MonacoCompletionProvider;
   onValidate?: (document: MonacoDocument) => Promise<MonacoDiagnostic[]>;
+  onDiagnosticsChange?: (diagnostics: MonacoDiagnostic[]) => void;
   onServiceError?: (error: unknown) => void;
   onChange?: (value: string) => void;
+  /** Enable built-in JavaScript syntax & lint checks when language is javascript (default: true). */
+  enableJsLint?: boolean;
+  /** Extra TypeScript/JavaScript declaration libraries (e.g. host runtime globals) for Monaco IntelliSense. */
+  extraLibs?: MonacoExtraLib[];
+  ariaLabel?: string;
   height?: string | number;
   width?: string | number;
 }
 
+const EMPTY_DIAGNOSTICS: MonacoDiagnostic[] = [];
+
 export function MonacoEditor({
   value, language = 'javascript', readOnly = false, minimap = false, theme = 'skipo-dark',
-  fontSize = 14, sessionId, uri, ideService, diagnostics = [], completionProvider, onValidate, onServiceError, onChange, height = '100%', width = '100%',
+  fontSize = 14, sessionId, uri, ideService, diagnostics = EMPTY_DIAGNOSTICS, completionProvider, onValidate, onDiagnosticsChange, onServiceError, onChange,
+  enableJsLint = true, extraLibs, ariaLabel, height = '100%', width = '100%',
 }: MonacoEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<any>(null);
@@ -40,11 +55,57 @@ export function MonacoEditor({
   const validationRunRef = useRef(0);
   const completionProviderRef = useRef(completionProvider);
   const validateRef = useRef(onValidate);
+  const diagnosticsChangeRef = useRef(onDiagnosticsChange);
+  const lastDiagnosticsKeyRef = useRef<string | null>(null);
   const errorRef = useRef(onServiceError);
+  const onChangeRef = useRef(onChange);
   completionProviderRef.current = completionProvider;
   validateRef.current = onValidate;
+  diagnosticsChangeRef.current = onDiagnosticsChange;
   errorRef.current = onServiceError;
-  const activeDiagnostics = useMemo(() => [...diagnostics, ...validationDiagnostics], [diagnostics, validationDiagnostics]);
+  onChangeRef.current = onChange;
+
+  const builtInJsDiagnostics = useMemo(() => {
+    if (!enableJsLint || !isJavaScriptLanguage(language) || onValidate) return [];
+    return lintJavaScriptSource(value);
+  }, [enableJsLint, language, onValidate, value]);
+
+  const activeDiagnostics = useMemo(
+    () => [...diagnostics, ...builtInJsDiagnostics, ...validationDiagnostics],
+    [diagnostics, builtInJsDiagnostics, validationDiagnostics],
+  );
+
+  useEffect(() => {
+    const key = activeDiagnostics
+      .map((d) => `${d.severity}:${d.code ?? ''}:${d.startLineNumber}:${d.startColumn}:${d.endLineNumber}:${d.endColumn}:${d.message}`)
+      .join('\n');
+    if (key === lastDiagnosticsKeyRef.current) return;
+    lastDiagnosticsKeyRef.current = key;
+    diagnosticsChangeRef.current?.(activeDiagnostics);
+  }, [activeDiagnostics]);
+
+  useEffect(() => {
+    const validate = validateRef.current;
+    if (!validate) return;
+    const sequence = ++validationRunRef.current;
+    const currentSessionId = sessionRef.current || sessionId || 'editor';
+    const document: MonacoDocument = {
+      uri: uri || `inmemory://${currentSessionId}`,
+      language,
+      value,
+      version: sequence,
+      diagnostics: [],
+    };
+    void validate(document).then((nextDiagnostics) => {
+      if (sequence !== validationRunRef.current) return;
+      setValidationDiagnostics(nextDiagnostics);
+    }).catch((error) => errorRef.current?.(error));
+  }, [value, language, uri, sessionId, onValidate]);
+
+  useEffect(() => {
+    if (!monaco) return;
+    configureJavaScriptDefaults(monaco, { extraLibs });
+  }, [monaco, extraLibs]);
 
   const executeForSession = (operation: string, input?: unknown) => {
     if (!service) return Promise.resolve();
@@ -97,7 +158,7 @@ export function MonacoEditor({
             return executeForSession('setDiagnostics', { sessionId: currentSessionId, diagnostics: nextDiagnostics });
           }).catch((error) => errorRef.current?.(error));
         }
-        onChange?.(nextValue);
+        onChangeRef.current?.(nextValue);
       });
     }
     return () => {
@@ -190,5 +251,32 @@ export function MonacoEditor({
     return () => disposable?.dispose?.();
   }, [monaco, language, uri]);
 
-  return <div ref={containerRef} style={{ width, height, overflow: 'hidden', borderRadius: '8px' }} />;
+  return (
+    <div style={{ position: 'relative', width, height, overflow: 'hidden', borderRadius: '8px' }}>
+      <div ref={containerRef} style={{ width: '100%', height: '100%', display: monaco ? 'block' : 'none' }} />
+      {!monaco && (
+        <textarea
+          aria-label={ariaLabel || 'Code editor'}
+          value={value}
+          readOnly={readOnly}
+          spellCheck={false}
+          onChange={(e) => onChangeRef.current?.(e.target.value)}
+          style={{
+            width: '100%',
+            height: '100%',
+            boxSizing: 'border-box',
+            resize: 'none',
+            border: '1px solid var(--skipo-border, rgba(148, 163, 184, 0.25))',
+            borderRadius: '8px',
+            padding: '12px',
+            backgroundColor: 'var(--skipo-surface-dark, #181a1f)',
+            color: 'var(--skipo-text, #f8fafc)',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            fontSize,
+            lineHeight: 1.5,
+          }}
+        />
+      )}
+    </div>
+  );
 }

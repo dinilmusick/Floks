@@ -2,6 +2,7 @@ import type { GraphNode } from '@floks/contracts';
 
 export const NODE_GRAPH_FLOATING_TOOLBAR_RULE_ID = 'floks/node-graph-floating-toolbar-forbidden';
 export const NODE_GRAPH_EXTERNAL_CONTROLS_RULE_ID = 'floks/node-graph-external-controls-warning';
+export const NODE_GRAPH_VIEWPORT_PERSISTENCE_RULE_ID = 'floks/node-graph-viewport-persistence-override';
 
 export interface NodeDetailsRenderHelpers {
   /** Update the currently inspected node via FrnlEditableNodeGraph's onNodesChange flow. */
@@ -27,6 +28,16 @@ export function warnFloatingToolbarForbidden(source: string, detail?: string): v
   const suffix = detail ? ` ${detail}` : '';
   console.warn(
     `[Floks/NodeGraphPolicy] (${NODE_GRAPH_FLOATING_TOOLBAR_RULE_ID}) Floating toolbars and external node controls are forbidden on node graphs (${source}). Move all individual node controls into FrnlEditableNodeGraph's Node Details Panel via renderNodeDetails.${suffix}`
+  );
+}
+
+export function warnNodeGraphViewportPersistenceOverride(source: string, detail?: string): void {
+  const key = `viewport-persistence:${source}:${detail ?? ''}`;
+  if (warnedKeys.has(key)) return;
+  warnedKeys.add(key);
+  const suffix = detail ? ` ${detail}` : '';
+  console.warn(
+    `[Floks/NodeGraphPolicy] (${NODE_GRAPH_VIEWPORT_PERSISTENCE_RULE_ID}) Viewport persistence was explicitly disabled on ${source} (persistViewport={false}). Node graphs must preserve zoom and pan across tab switches and nested graph traversal by default.${suffix}`
   );
 }
 
