@@ -1,7 +1,12 @@
 'use client';
 import type React from 'react';
 import type { GraphSettings } from '@floks/contracts';
+import { warnFloatingToolbarForbidden } from '../../frnl-editable-node-graph/nodeGraphControlsPolicy.js';
 
+/**
+ * @deprecated Floating toolbars on node graphs are forbidden in Floks.
+ * Move all node controls into FrnlEditableNodeGraph's Node Details Panel via `renderNodeDetails`.
+ */
 export interface GraphToolbarProps {
   settings: GraphSettings;
   onUpdateSettings: (updates: Partial<GraphSettings>) => void;
@@ -10,8 +15,17 @@ export interface GraphToolbarProps {
   onSaveView?: () => void;
   onLoadView?: () => void;
   className?: string;
+  /**
+   * Explicit escape hatch for legacy callers. Emits a deprecation warning and is flagged by Skipo/floks-check.
+   * Default is false, which suppresses rendering so floating toolbars cannot appear over node graphs.
+   */
+  allowLegacyFloatingToolbar?: boolean;
 }
 
+/**
+ * @deprecated Floating toolbars on node graphs are forbidden in Floks.
+ * Renders null by default and logs a Floks/NodeGraphPolicy warning.
+ */
 export function GraphToolbar({
   settings,
   onUpdateSettings,
@@ -19,8 +33,21 @@ export function GraphToolbar({
   onLockAllConnections,
   onSaveView,
   onLoadView,
-  className = ''
+  className = '',
+  allowLegacyFloatingToolbar = false,
 }: GraphToolbarProps) {
+  if (!allowLegacyFloatingToolbar) {
+    warnFloatingToolbarForbidden(
+      'GraphToolbar',
+      'GraphToolbar is suppressed by default. Move node controls into FrnlEditableNodeGraph renderNodeDetails.'
+    );
+    return null;
+  }
+
+  warnFloatingToolbarForbidden(
+    'GraphToolbar',
+    'allowLegacyFloatingToolbar override is deprecated and triggers Skipo build warnings.'
+  );
   const btnStyle = (active: boolean): React.CSSProperties => ({
     background: active ? 'var(--skipo-accent, #d4af37)' : 'transparent',
     color: active ? '#000000' : 'var(--skipo-text, #ffffff)',
