@@ -20,6 +20,8 @@ export interface BaseButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
    * Defaults to false (icon-only). Emits a warning whenever enabled.
    */
   allowTextLabel?: boolean;
+  /** Explicitly render semantic text content for menu and navigation controls. */
+  contentMode?: 'icon-only' | 'inline';
 }
 
 export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
@@ -31,6 +33,7 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
   tooltip,
   description,
   allowTextLabel = false,
+  contentMode = 'icon-only',
   children,
   className = '',
   disabled,
@@ -46,6 +49,7 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
   const policy = useIconOnlyButtonPolicy({
     componentName: 'BaseButton',
     allowTextLabel,
+    contentMode,
     label,
     tooltip,
     title,
