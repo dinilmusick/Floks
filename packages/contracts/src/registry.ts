@@ -187,6 +187,36 @@ export const FLOKS_COMPONENT_REGISTRY: Record<string, ComponentThemeContract> = 
     ],
     assets: ['svg', 'bitmap'],
   }),
+
+  // 8. Constellation Menu
+  'floks.constellation-menu': ComponentThemeContractSchema.parse({
+    componentId: 'floks.constellation-menu',
+    componentVersion: '1.0.0',
+    displayName: 'Constellation Menu',
+    slots: [
+      { id: 'group', acceptedElementTypes: ['container', 'layout'], required: true },
+      { id: 'star', acceptedElementTypes: ['shape', 'button', 'node'], required: true },
+      { id: 'icon', acceptedElementTypes: ['icon', 'svg', 'glyph'], required: false },
+      { id: 'label', acceptedElementTypes: ['text', 'typography'], required: true },
+      { id: 'description', acceptedElementTypes: ['text', 'typography'], required: false },
+    ],
+    states: [
+      { id: 'idle', parameters: [] },
+      { id: 'hover', parameters: [] },
+      { id: 'selected', parameters: [] },
+      { id: 'disabled', parameters: [] },
+      { id: 'focus', parameters: [] },
+    ],
+    parameters: [
+      { id: 'groupBackground', type: 'color', default: 'var(--skipo-constellation-group-bg, var(--skipo-surface))' },
+      { id: 'starBackground', type: 'color', default: 'var(--skipo-constellation-star-bg, var(--skipo-surface))' },
+      { id: 'starText', type: 'color', default: 'var(--skipo-constellation-star-text, var(--skipo-text))' },
+      { id: 'starBorder', type: 'color', default: 'var(--skipo-constellation-star-border, var(--skipo-border-color))' },
+      { id: 'selectedBorder', type: 'color', default: 'var(--skipo-constellation-star-selected-border, var(--skipo-accent))' },
+      { id: 'starRadius', type: 'dimension', default: 'var(--skipo-constellation-star-radius, var(--skipo-radius))' },
+    ],
+    assets: ['svg', 'bitmap'],
+  }),
 };
 
 export function getComponentContract(componentId: string): ComponentThemeContract | undefined {
