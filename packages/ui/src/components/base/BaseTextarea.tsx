@@ -11,7 +11,7 @@ export const BaseTextarea = forwardRef<HTMLTextAreaElement, BaseTextareaProps>((
   ...props
 }, ref) => {
   return (
-    <textarea ref={ref} className={`skipo-textarea ${className}`} {...props} />
+    <textarea ref={ref} data-skipo-theme-element="field" className={`skipo-textarea ${className}`} {...props} />
   );
 });
 BaseTextarea.displayName = 'BaseTextarea';
