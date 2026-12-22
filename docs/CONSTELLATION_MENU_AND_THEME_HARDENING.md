@@ -29,7 +29,7 @@ Public entry points:
 5. Theme resolution remains deterministic: base pack + mode, then an explicit element override, then declared element fallback.
 6. Status/coverage reporting must expose missing contract coverage rather than silently claiming a fully themed component.
 
-The engine's `computeAllCssVariables()` now returns only base theme variables. `applyElementTheme(elementId, target)` applies the resolved element's CSS variables, styles, effects, and assets to that target and removes properties left by a prior application on the same element. Consumers should call it on the actual element root that owns the override.
+The engine's `computeAllCssVariables()` returns only base theme variables. `computeElementCssVariables(elementId)` resolves an element's CSS variables independently. `applyToDOM()` applies global tokens to the root and applies element styles, effects, and assets only to elements marked with `data-skipo-theme-element="<registered-element-id>"`; it also removes properties left by a prior application on that same element. Consumers should place the marker on the actual element root that owns the override.
 
 ## Constellation styling
 
