@@ -64,6 +64,7 @@ export const DEFAULT_DARK_THEME_PACK: SkipoThemePack = {
       bottomStripHeight: '30px',
       bottomStripBg: 'rgba(15, 17, 21, 0.95)',
       inspectionTextTranslucent: 'rgba(241, 245, 249, 0.80)'
+    },
     components: {
       button: { ghostHoverBg: 'color-mix(in srgb, #f1f5f9 8%, transparent)', hoverTransform: 'translate(-1px, -1px)', activeTransform: 'translate(1px, 1px)', focusRingColor: '#d4af37', focusRingWidth: '2px', focusRingOffset: '3px', disabledOpacity: '0.5', transitionDuration: '160ms' },
       field: { focusBorderColor: '#d4af37', focusRingColor: '#d4af37' },
@@ -139,6 +140,7 @@ export const DEFAULT_LIGHT_THEME_PACK: SkipoThemePack = {
       bottomStripHeight: '30px',
       bottomStripBg: 'rgba(235, 226, 214, 0.95)',
       inspectionTextTranslucent: 'rgba(33, 20, 14, 0.80)'
+    },
     components: {
       button: { ghostHoverBg: 'color-mix(in srgb, #21140e 8%, transparent)', hoverTransform: 'translate(-1px, -1px)', activeTransform: 'translate(1px, 1px)', focusRingColor: '#6f4e37', focusRingWidth: '2px', focusRingOffset: '3px', disabledOpacity: '0.5', transitionDuration: '160ms' },
       field: { focusBorderColor: '#6f4e37', focusRingColor: '#6f4e37' },
