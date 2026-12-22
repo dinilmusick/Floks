@@ -104,14 +104,13 @@ export function ConstellationMenu({
                 </button>
               )}
             </header>
-            <div className="floks-constellation-menu__stars" role="list">
+            <div className="floks-constellation-menu__stars">
               {constellation.stars.map((star) => {
                 const selected = star.id === selectedStarId;
                 return (
                   <button
                     key={star.id}
                     type="button"
-                    role="listitem"
                     className={`floks-constellation-menu__star ${selected ? 'is-selected' : ''} ${starClassName}`.trim()}
                     disabled={star.disabled}
                     aria-pressed={selected}
