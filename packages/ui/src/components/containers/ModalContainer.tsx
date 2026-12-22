@@ -24,7 +24,7 @@ export const ModalContainer = forwardRef<HTMLDivElement, ModalContainerProps>(({
   if (!open) return null;
   return createPortal(
     <div className="skipo-modal-overlay overscroll-contain" onClick={onClose} onWheel={e => e.stopPropagation()}>
-      <div ref={ref} data-skipo-theme-element="surface" className={`skipo-modal-content overscroll-contain ${className}`} onClick={e => e.stopPropagation()} onWheel={e => e.stopPropagation()} {...props}>
+      <div ref={ref} data-skipo-theme-element="modalDialog" className={`skipo-modal-content overscroll-contain ${className}`} onClick={e => e.stopPropagation()} onWheel={e => e.stopPropagation()} {...props}>
         {children}
       </div>
     </div>,
