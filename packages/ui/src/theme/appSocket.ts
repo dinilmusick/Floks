@@ -37,6 +37,9 @@ export const depmThemeSocket: AppThemeSocket = createAppThemeSocket({
   version: '1.0.0',
   defaultThemePackId: 'docustack-dark-gold',
   elementIds: [
+    'button',
+    'field',
+    'surface',
     'canvas',
     'topToolbar',
     'bottomStrip',
