@@ -14,6 +14,7 @@ export class ThemeEngine {
   private activeMode: 'dark' | 'light' = 'dark';
   private elementOverrides = new Map<string, string>();
   private listeners = new Set<(state: ThemeApplicationState) => void>();
+  private appliedElementProperties = new WeakMap<HTMLElement, Set<string>>();
 
   constructor(
     socket: AppThemeSocket,
@@ -135,11 +136,36 @@ export class ThemeEngine {
       Object.assign(cssVars, resolvedTypo.cssVars);
     }
 
-    for (const elId of this.socket.elementIds) {
-      const resolved = this.resolveElementTheme(elId);
-      if (resolved.value.cssVars) Object.assign(cssVars, resolved.value.cssVars);
-    }
     return cssVars;
+  }
+
+  /** Apply a single element's resolved theme without leaking overrides to siblings. */
+  public applyElementTheme(elementId: string, target: HTMLElement): void {
+    if (!this.socket.elementIds.includes(elementId)) {
+      throw new Error(`Element "${elementId}" is not part of app socket "${this.socket.appId}".`);
+    }
+    const resolved = this.resolveElementTheme(elementId);
+    const value = resolved.value;
+    const next = new Map<string, string>();
+    for (const [key, val] of Object.entries(value.cssVars || {})) next.set(key, val);
+    for (const [key, val] of Object.entries(value.styles || {})) {
+      const cssKey = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      next.set(cssKey, String(val));
+    }
+    for (const [key, val] of Object.entries(value.effects || {})) {
+      next.set(`--skipo-effect-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`, val);
+    }
+    for (const [key, val] of Object.entries(value.assets || {})) {
+      next.set(`--skipo-asset-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`, val);
+    }
+    const previous = this.appliedElementProperties.get(target) || new Set<string>();
+    for (const key of previous) if (!next.has(key)) target.style.removeProperty(key);
+    for (const [key, val] of next) target.style.setProperty(key, val);
+    this.appliedElementProperties.set(target, new Set(next.keys()));
+    target.setAttribute('data-skipo-element-id', elementId);
+    target.setAttribute('data-skipo-element-theme-id', resolved.appliedPackId);
+    target.setAttribute('data-skipo-element-theme-mode', resolved.appliedVariant);
+    target.setAttribute('data-skipo-element-theme-fallback', String(resolved.isFallback));
   }
 
   public applyToDOM(target?: HTMLElement): void {
