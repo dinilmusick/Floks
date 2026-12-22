@@ -119,6 +119,7 @@ export const FallbackIconGlyph: React.FC = () => (
 export interface IconOnlyButtonPolicyInput {
   componentName: string;
   allowTextLabel?: boolean;
+  contentMode?: 'icon-only' | 'inline';
   label?: string;
   tooltip?: string;
   title?: string;
@@ -145,6 +146,7 @@ export interface IconOnlyButtonPolicyResult {
 export function useIconOnlyButtonPolicy({
   componentName,
   allowTextLabel = false,
+  contentMode = 'icon-only',
   label,
   tooltip,
   title,
@@ -157,6 +159,16 @@ export function useIconOnlyButtonPolicy({
   const extractedText = extractButtonLabelText(children);
   const effectiveLabel = (label || tooltip || title || ariaLabel || extractedText || '').trim() || undefined;
   const hasInlineText = Boolean(extractedText);
+
+  if (contentMode === 'inline') {
+    return {
+      renderInlineText: true,
+      isOverride: false,
+      effectiveLabel,
+      strippedChildren: children,
+      needsFallbackIcon: false,
+    };
+  }
 
   if (allowTextLabel) {
     const warnKey = `override:${componentName}:${effectiveLabel ?? ''}`;
