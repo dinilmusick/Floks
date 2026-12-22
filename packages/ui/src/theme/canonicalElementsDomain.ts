@@ -1,6 +1,32 @@
 import type { UIElementDefinition } from './types.js';
 
 export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
+  // Canonical reusable navigation components
+  {
+    id: 'constellationMenu',
+    name: 'Constellation Menu',
+    category: 'navigation',
+    description: 'Grouped navigation surface containing selectable constellation stars.',
+    cssVariables: ['--skipo-constellation-group-bg', '--skipo-constellation-group-border', '--skipo-constellation-star-bg', '--skipo-constellation-star-border'],
+    firstDefinedByApp: 'floks'
+  },
+  {
+    id: 'constellationGroup',
+    name: 'Constellation Group',
+    category: 'navigation',
+    description: 'A named group of related navigation destinations.',
+    cssVariables: ['--skipo-constellation-group-bg', '--skipo-constellation-group-border'],
+    firstDefinedByApp: 'floks'
+  },
+  {
+    id: 'constellationStar',
+    name: 'Constellation Star',
+    category: 'navigation',
+    description: 'Selectable destination within a constellation menu.',
+    cssVariables: ['--skipo-constellation-star-bg', '--skipo-constellation-star-border', '--skipo-constellation-star-text'],
+    firstDefinedByApp: 'floks'
+  },
+
   // Specialized & Domain
   {
     id: 'kanbanBoard',
