@@ -49,7 +49,7 @@ Floks already has a main-only, manually dispatched npm release workflow at `.git
 - checks that the immutable package version is not already published;
 - packs and independently verifies the registry tarball and SHA-512 integrity.
 
-This PR must not publish from its feature branch. After merge, bump the publishable root package version in a reviewed commit, then dispatch the existing release workflow from `main` with `publish=true`. Verify the exact version and tarball on npm before calling the release complete. If the npm Trusted Publisher is not configured for the repository/workflow identity, the workflow should fail closed; do not add a token fallback.
+This PR must not publish from its feature branch. This PR sets the publishable root package to `@ultrst-armada/floks@2.0.44` and the UI workspace package to `@floks/ui@1.2.4`. After merge, dispatch the existing release workflow from `main` with `publish=true` for the exact merged commit. Verify the exact version and tarball on npm before calling the release complete. If the npm Trusted Publisher is not configured for the repository/workflow identity, the workflow should fail closed; do not add a token fallback.
 
 ## Verification acceptance
 
