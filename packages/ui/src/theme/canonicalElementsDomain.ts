@@ -4,6 +4,8 @@ export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
   // Canonical reusable navigation components
   {
     id: 'tilesMenu',
+    parentId: 'surface',
+    variant: 'navigation',
     name: 'Tiles Menu',
     category: 'navigation',
     description: 'Searchable, selectable collection of reusable navigation tiles.',
@@ -12,6 +14,8 @@ export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
   },
   {
     id: 'tile',
+    parentId: 'surface',
+    variant: 'tile',
     name: 'Navigation Tile',
     category: 'navigation',
     description: 'Selectable tile primitive used by TilesMenu.',
@@ -20,6 +24,8 @@ export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
   },
   {
     id: 'constellationMenu',
+    parentId: 'surface',
+    variant: 'constellation',
     name: 'Constellation Menu',
     category: 'navigation',
     description: 'Grouped navigation surface containing selectable constellation stars.',
@@ -28,6 +34,8 @@ export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
   },
   {
     id: 'constellationGroup',
+    parentId: 'surface',
+    variant: 'group',
     name: 'Constellation Group',
     category: 'navigation',
     description: 'A named group of related navigation destinations.',
@@ -36,6 +44,8 @@ export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
   },
   {
     id: 'constellationStar',
+    parentId: 'button',
+    variant: 'star',
     name: 'Constellation Star',
     category: 'navigation',
     description: 'Selectable destination within a constellation menu.',
