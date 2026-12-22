@@ -26,6 +26,14 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
     cssVariables: ['--skipo-surface', '--skipo-shadow', '--skipo-border'],
     firstDefinedByApp: 'floks'
   },
+  {
+    id: 'toggle',
+    name: 'Toggle',
+    category: 'control',
+    description: 'Canonical binary toggle control.',
+    cssVariables: ['--skipo-toggle-width', '--skipo-toggle-height', '--skipo-toggle-radius'],
+    firstDefinedByApp: 'floks'
+  },
   // Layout & Wallpaper
   {
     id: 'canvas',
@@ -175,6 +183,16 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
     description: 'Themed custom dropdown for options.',
     cssVariables: ['--color-surface', '--color-text', '--color-border'],
     firstDefinedByApp: 'docustack'
+  },
+  {
+    id: 'textareaField',
+    parentId: 'field',
+    variant: 'textarea',
+    name: 'Text Area Field',
+    category: 'control',
+    description: 'Multi-line text field.',
+    cssVariables: ['--skipo-border-input', '--skipo-surface'],
+    firstDefinedByApp: 'floks'
   },
   {
     id: 'badge',
