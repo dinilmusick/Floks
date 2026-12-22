@@ -64,6 +64,14 @@ export const DEFAULT_DARK_THEME_PACK: SkipoThemePack = {
       bottomStripHeight: '30px',
       bottomStripBg: 'rgba(15, 17, 21, 0.95)',
       inspectionTextTranslucent: 'rgba(241, 245, 249, 0.80)'
+    },
+    components: {
+      button: { ghostHoverBg: 'color-mix(in srgb, #f1f5f9 8%, transparent)', hoverTransform: 'translate(-1px, -1px)', activeTransform: 'translate(1px, 1px)', focusRingColor: '#d4af37', focusRingWidth: '2px', focusRingOffset: '3px', disabledOpacity: '0.5', transitionDuration: '160ms' },
+      field: { focusBorderColor: '#d4af37', focusRingColor: '#d4af37' },
+      surface: { subtleBg: 'color-mix(in srgb, #f1f5f9 8%, transparent)', transitionDuration: '160ms' },
+      badge: { radius: '6px' },
+      toggle: { width: '32px', height: '18px', radius: '999px', thumbSize: '12px', thumbOffset: '1px', thumbCheckedOffset: '15px', transitionDuration: '160ms' },
+      constellation: { groupGap: '1.5rem', groupPadding: '1rem', groupBg: 'rgba(26, 29, 36, 0.85)', groupBorder: '2px solid rgba(255, 255, 255, 0.85)', groupRadius: '10px', groupShadow: '5px 5px 0px rgba(0, 0, 0, 0.90)', starGap: '1rem', starContentGap: '0.375rem', starMinWidth: '7rem', starMinHeight: '7rem', starPadding: '0.875rem', starText: '#f1f5f9', starBg: 'rgba(26, 29, 36, 0.85)', starBorder: '2px solid rgba(255, 255, 255, 0.85)', starRadius: '10px', starShadow: '3px 3px 0px rgba(0, 0, 0, 0.90)', starHoverBg: 'rgba(34, 38, 48, 0.92)', starHoverBorder: '#d4af37', starHoverOffset: '-2px', starSelectedBorder: '#d4af37', starSelectedShadow: '8px 8px 0px rgba(0, 0, 0, 0.95)', starIconSize: '1.5rem', starLabelWeight: '800', starMetaSize: '0.75rem' }
     }
   }
 };
@@ -132,6 +140,14 @@ export const DEFAULT_LIGHT_THEME_PACK: SkipoThemePack = {
       bottomStripHeight: '30px',
       bottomStripBg: 'rgba(235, 226, 214, 0.95)',
       inspectionTextTranslucent: 'rgba(33, 20, 14, 0.80)'
+    },
+    components: {
+      button: { ghostHoverBg: 'color-mix(in srgb, #21140e 8%, transparent)', hoverTransform: 'translate(-1px, -1px)', activeTransform: 'translate(1px, 1px)', focusRingColor: '#6f4e37', focusRingWidth: '2px', focusRingOffset: '3px', disabledOpacity: '0.5', transitionDuration: '160ms' },
+      field: { focusBorderColor: '#6f4e37', focusRingColor: '#6f4e37' },
+      surface: { subtleBg: 'color-mix(in srgb, #21140e 8%, transparent)', transitionDuration: '160ms' },
+      badge: { radius: '6px' },
+      toggle: { width: '32px', height: '18px', radius: '999px', thumbSize: '12px', thumbOffset: '1px', thumbCheckedOffset: '15px', transitionDuration: '160ms' },
+      constellation: { groupGap: '1.5rem', groupPadding: '1rem', groupBg: 'rgba(245, 240, 232, 0.90)', groupBorder: '2px solid rgba(44, 24, 16, 0.85)', groupRadius: '10px', groupShadow: '5px 5px 0px rgba(44, 24, 16, 0.25)', starGap: '1rem', starContentGap: '0.375rem', starMinWidth: '7rem', starMinHeight: '7rem', starPadding: '0.875rem', starText: '#21140e', starBg: 'rgba(245, 240, 232, 0.90)', starBorder: '2px solid rgba(44, 24, 16, 0.85)', starRadius: '10px', starShadow: '3px 3px 0px rgba(44, 24, 16, 0.25)', starHoverBg: 'rgba(238, 230, 218, 0.95)', starHoverBorder: '#6f4e37', starHoverOffset: '-2px', starSelectedBorder: '#6f4e37', starSelectedShadow: '8px 8px 0px rgba(44, 24, 16, 0.35)', starIconSize: '1.5rem', starLabelWeight: '800', starMetaSize: '0.75rem' }
     }
   }
 };

@@ -13,7 +13,7 @@ export const BaseToggle = forwardRef<HTMLInputElement, BaseToggleProps>(({
 }, ref) => {
   return (
     <label className="skipo-toggle-label">
-      <input ref={ref} type="checkbox" className={`skipo-toggle ${className}`} {...props} />
+      <input ref={ref} type="checkbox" data-skipo-theme-element="toggle" className={`skipo-toggle ${className}`} {...props} />
       {label && <span>{label}</span>}
     </label>
   );

@@ -5,18 +5,20 @@ import '../../styles/base.css';
 export interface BaseInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
   leadingIcon?: React.ReactNode;
+  inputClassName?: string;
 }
 
 export const BaseInput = forwardRef<HTMLInputElement, BaseInputProps>(({
   error,
   leadingIcon,
+  inputClassName = '',
   className = '',
   ...props
 }, ref) => {
   return (
     <div className={`skipo-input-wrapper ${className}`}>
       {leadingIcon && <span className="skipo-input-icon">{leadingIcon}</span>}
-      <input ref={ref} className="skipo-input" data-error={error} {...props} />
+      <input ref={ref} data-skipo-theme-element="inputField" className={`skipo-input ${inputClassName}`.trim()} data-error={error} {...props} />
     </div>
   );
 });

@@ -89,6 +89,7 @@ export function FloatingDetailsPanel({
 
   return (
     <div
+      data-skipo-theme-element="floatingPanel"
       className={`skipo-details-panel ${isInteracting ? 'is-dragging' : ''} ${className}`}
       style={{ left: `${geometry.x}px`, top: `${geometry.y}px`, width: `${geometry.width}px`, height: `${geometry.height}px` }}
     >

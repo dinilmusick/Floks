@@ -1,4 +1,5 @@
 import type { SkipoThemePack, SkipoSemanticTokens } from './types.js';
+import { mapSemanticTokensToCssVars } from './tokenMapper.js';
 export { DEFAULT_DARK_THEME_PACK, DEFAULT_LIGHT_THEME_PACK } from './defaultPacks.js';
 
 function mapTypographyAndBg(tokens: SkipoSemanticTokens): Record<string, string> {
@@ -48,7 +49,8 @@ function mapShadowsAndStatus(tokens: SkipoSemanticTokens): Record<string, string
     '--skipo-top-toolbar-bg': tokens.shell.topToolbarBg,
     '--skipo-bottom-strip-height': tokens.shell.bottomStripHeight,
     '--skipo-bottom-strip-bg': tokens.shell.bottomStripBg,
-    '--skipo-inspection-text-color': tokens.shell.inspectionTextTranslucent
+    '--skipo-inspection-text-color': tokens.shell.inspectionTextTranslucent,
+    ...mapSemanticTokensToCssVars(tokens)
   };
 }
 

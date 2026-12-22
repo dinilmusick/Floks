@@ -7,6 +7,7 @@ export * from './components/bottom-strip/index.js';
 export * from './components/settings/index.js';
 export * from './components/auth/index.js';
 export * from './components/tiles/index.js';
+export * from './components/constellation/index.js';
 export * from './components/timeline/index.js';
 export * from './components/graph/index.js';
 export * from './components/workspace/index.js';
@@ -22,3 +23,4 @@ export {
 
 // Canonical FrnlTS-backed Components (frnl* prefix standard)
 export * from './frnl/index.js';
+export * from './components/constellation/index.js';

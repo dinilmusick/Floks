@@ -13,7 +13,7 @@ export const BaseBadge = forwardRef<HTMLSpanElement, BaseBadgeProps>(({
   ...props
 }, ref) => {
   return (
-    <span ref={ref} className={`skipo-badge skipo-badge--${variant} ${className}`} {...props}>
+    <span ref={ref} data-skipo-theme-element="badge" className={`skipo-badge skipo-badge--${variant} ${className}`} {...props}>
       {children}
     </span>
   );

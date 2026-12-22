@@ -1,6 +1,39 @@
 import type { UIElementDefinition } from './types.js';
 
 export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
+  // Canonical component families. Variant contracts below inherit these parents.
+  {
+    id: 'button',
+    name: 'Button',
+    category: 'control',
+    description: 'Canonical button primitive; visual variants are props on one component.',
+    cssVariables: ['--skipo-accent', '--skipo-accent-fg', '--skipo-border', '--skipo-shadow-btn'],
+    firstDefinedByApp: 'floks'
+  },
+  {
+    id: 'field',
+    name: 'Field',
+    category: 'control',
+    description: 'Canonical field family for text inputs, textareas and selects.',
+    cssVariables: ['--skipo-border-input', '--skipo-matte-bg', '--skipo-field-focus-border'],
+    firstDefinedByApp: 'floks'
+  },
+  {
+    id: 'surface',
+    name: 'Surface',
+    category: 'surface',
+    description: 'Canonical surface family for cards, panels, dialogs and popovers.',
+    cssVariables: ['--skipo-surface', '--skipo-shadow', '--skipo-border'],
+    firstDefinedByApp: 'floks'
+  },
+  {
+    id: 'toggle',
+    name: 'Toggle',
+    category: 'control',
+    description: 'Canonical binary toggle control.',
+    cssVariables: ['--skipo-toggle-width', '--skipo-toggle-height', '--skipo-toggle-radius'],
+    firstDefinedByApp: 'floks'
+  },
   // Layout & Wallpaper
   {
     id: 'canvas',
@@ -62,6 +95,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   // Surfaces & Containers
   {
     id: 'card',
+    parentId: 'surface',
+    variant: 'card',
     name: 'Tactile Content Card',
     category: 'surface',
     description: '2.5D container card for list items and metrics.',
@@ -70,6 +105,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'modalDialog',
+    parentId: 'surface',
+    variant: 'dialog',
     name: 'Modal Dialog Overlay',
     category: 'surface',
     description: 'Centered modal container for forms and confirmations.',
@@ -78,6 +115,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'contextMenu',
+    parentId: 'surface',
+    variant: 'popover',
     name: 'Floating Context Menu',
     category: 'surface',
     description: 'Right-click popover action menu with keyboard navigation.',
@@ -86,6 +125,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'floatingPanel',
+    parentId: 'surface',
+    variant: 'panel',
     name: 'Floating Inspector Panel',
     category: 'surface',
     description: 'Floating detail panel with 8-way resize and pinning.',
@@ -95,6 +136,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   // Controls
   {
     id: 'buttonPrimary',
+    parentId: 'button',
+    variant: 'primary',
     name: 'Primary Action Button',
     category: 'control',
     description: 'Main interactive call-to-action button.',
@@ -103,6 +146,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'buttonSecondary',
+    parentId: 'button',
+    variant: 'secondary',
     name: 'Secondary Action Button',
     category: 'control',
     description: 'Alternative action button with subtle outline.',
@@ -111,6 +156,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'buttonGhost',
+    parentId: 'button',
+    variant: 'ghost',
     name: 'Ghost Action Button',
     category: 'control',
     description: 'Transparent button used in toolbars.',
@@ -119,6 +166,8 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'inputField',
+    parentId: 'field',
+    variant: 'input',
     name: 'Text Input Field',
     category: 'control',
     description: 'Text and search inputs with brutalist focus borders.',
@@ -127,11 +176,23 @@ export const CANONICAL_ELEMENTS_BASE: UIElementDefinition[] = [
   },
   {
     id: 'selectDropdown',
+    parentId: 'field',
+    variant: 'select',
     name: 'Select Dropdown',
     category: 'control',
     description: 'Themed custom dropdown for options.',
     cssVariables: ['--color-surface', '--color-text', '--color-border'],
     firstDefinedByApp: 'docustack'
+  },
+  {
+    id: 'textareaField',
+    parentId: 'field',
+    variant: 'textarea',
+    name: 'Text Area Field',
+    category: 'control',
+    description: 'Multi-line text field.',
+    cssVariables: ['--skipo-border-input', '--skipo-surface'],
+    firstDefinedByApp: 'floks'
   },
   {
     id: 'badge',

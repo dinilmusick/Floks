@@ -20,6 +20,8 @@ export interface BaseButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
    * Defaults to false (icon-only). Emits a warning whenever enabled.
    */
   allowTextLabel?: boolean;
+  /** Explicitly render semantic text content for menu and navigation controls. */
+  contentMode?: 'icon-only' | 'inline';
 }
 
 export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
@@ -31,6 +33,7 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
   tooltip,
   description,
   allowTextLabel = false,
+  contentMode = 'icon-only',
   children,
   className = '',
   disabled,
@@ -46,6 +49,7 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
   const policy = useIconOnlyButtonPolicy({
     componentName: 'BaseButton',
     allowTextLabel,
+    contentMode,
     label,
     tooltip,
     title,
@@ -55,6 +59,13 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
     loading,
   });
 
+  const themeElementId = variant === 'accent'
+    ? 'buttonPrimary'
+    : variant === 'secondary'
+      ? 'buttonSecondary'
+      : variant === 'ghost'
+        ? 'buttonGhost'
+        : 'button';
   const resolvedAriaLabel = ariaLabel || policy.effectiveLabel;
   const resolvedTip = (props as Record<string, unknown>)['data-skipo-tip'] as string | undefined || policy.effectiveLabel;
 
@@ -93,6 +104,7 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
       disabled={disabled || loading}
       aria-label={resolvedAriaLabel}
       data-skipo-tip={resolvedTip}
+      data-skipo-theme-element={themeElementId}
       data-skipo-icon-only={policy.renderInlineText ? undefined : 'true'}
       data-skipo-text-label-override={policy.isOverride ? 'true' : undefined}
       onMouseEnter={handleMouseEnter}

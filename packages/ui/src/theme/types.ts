@@ -40,6 +40,10 @@ export interface UIElementDefinition {
   name: string;
   category: UIElementCategory;
   description: string;
+  /** Canonical family whose theme tokens are inherited by this variant. */
+  parentId?: string;
+  /** Optional named variant within the canonical family. */
+  variant?: string;
   cssVariables?: string[];
   supportedStyles?: string[];
   supportedEffects?: string[];
