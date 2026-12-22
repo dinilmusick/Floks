@@ -11,7 +11,7 @@
 }
 .floks-constellation-menu__description,
 .floks-constellation-menu__group-description,
-.floks-constellation-menu__star-description {
+.floks-constellation-menu .floks-constellation-menu__star-description {
   color: var(--skipo-text-muted, inherit);
 }
 .floks-constellation-menu__groups {
@@ -34,7 +34,7 @@
   gap: 0.75rem;
   margin-bottom: 0.875rem;
 }
-.floks-constellation-menu__stars {
+.floks-constellation-menu .floks-constellation-menu__stars {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -44,8 +44,8 @@
   margin: 0;
   padding: 0;
 }
-.floks-constellation-menu__star-item { min-width: 0; }
-.floks-constellation-menu__star {
+.floks-constellation-menu .floks-constellation-menu__star-item { min-width: 0; }
+.floks-constellation-menu .floks-constellation-menu__star {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -67,29 +67,29 @@
     box-shadow var(--skipo-motion-duration-fast, 160ms) ease,
     transform var(--skipo-motion-duration-fast, 160ms) ease;
 }
-.floks-constellation-menu__star:hover:not(:disabled) {
+.floks-constellation-menu .floks-constellation-menu__star:hover:not(:disabled) {
   background: var(--skipo-constellation-star-hover-bg, var(--skipo-matte-bg-hover, var(--skipo-surface, transparent)));
   border-color: var(--skipo-constellation-star-hover-border, var(--skipo-accent, currentColor));
   transform: translateY(var(--skipo-constellation-star-hover-offset, -2px));
 }
-.floks-constellation-menu__star:focus-visible,
-.floks-constellation-menu__group-action:focus-visible {
+.floks-constellation-menu .floks-constellation-menu__star:focus-visible,
+.floks-constellation-menu .floks-constellation-menu__group-action:focus-visible {
   outline: var(--skipo-focus-ring-width, 2px) solid var(--skipo-focus-ring-color, var(--skipo-accent, currentColor));
   outline-offset: var(--skipo-focus-ring-offset, 3px);
 }
-.floks-constellation-menu__star.is-selected {
+.floks-constellation-menu .floks-constellation-menu__star.is-selected {
   border-color: var(--skipo-constellation-star-selected-border, var(--skipo-accent, currentColor));
   box-shadow: var(--skipo-constellation-star-selected-shadow, var(--skipo-shadow, none));
 }
-.floks-constellation-menu__star:disabled {
+.floks-constellation-menu .floks-constellation-menu__star:disabled {
   opacity: var(--skipo-disabled-opacity, 0.5);
   cursor: not-allowed;
 }
-.floks-constellation-menu__star-icon { display: inline-flex; font-size: var(--skipo-constellation-star-icon-size, 1.5rem); }
-.floks-constellation-menu__star-label { font-weight: var(--skipo-constellation-star-label-weight, 800); }
-.floks-constellation-menu__star-description,
-.floks-constellation-menu__star-metadata { font-size: var(--skipo-constellation-star-meta-size, 0.75rem); }
-.floks-constellation-menu__group-action {
+.floks-constellation-menu .floks-constellation-menu__star-icon { display: inline-flex; font-size: var(--skipo-constellation-star-icon-size, 1.5rem); }
+.floks-constellation-menu .floks-constellation-menu__star-label { font-weight: var(--skipo-constellation-star-label-weight, 800); }
+.floks-constellation-menu .floks-constellation-menu__star-description,
+.floks-constellation-menu .floks-constellation-menu__star-metadata { font-size: var(--skipo-constellation-star-meta-size, 0.75rem); }
+.floks-constellation-menu .floks-constellation-menu__group-action {
   color: var(--skipo-accent, currentColor);
   background: transparent;
   border: 0;
@@ -98,6 +98,6 @@
 }
 .floks-constellation-menu__empty { color: var(--skipo-text-muted, inherit); }
 @media (prefers-reduced-motion: reduce) {
-  .floks-constellation-menu__star { transition: none; }
-  .floks-constellation-menu__star:hover:not(:disabled) { transform: none; }
+  .floks-constellation-menu .floks-constellation-menu__star { transition: none; }
+  .floks-constellation-menu .floks-constellation-menu__star:hover:not(:disabled) { transform: none; }
 }
