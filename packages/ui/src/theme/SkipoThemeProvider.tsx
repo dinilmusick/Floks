@@ -73,6 +73,7 @@ export function SkipoThemeProvider({
         throw new Error(`Theme pack "${pack.metadata.id}" must be registered with the ThemeEngine before it can be selected.`);
       }
       engine.setBaseThemePack(pack.metadata.id);
+      engine.setMode(pack.metadata.mode);
       setThemeState(engine.getMode());
       setThemePackState(getEngineThemePack(engine, pack));
       return;
