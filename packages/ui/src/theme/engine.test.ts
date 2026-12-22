@@ -45,6 +45,19 @@ describe('ThemeEngine element override scoping', () => {
     expect(engine.computeAllCssVariables()).not.toHaveProperty('--element-accent');
   });
 
+  it('inherits theme values from a canonical component family parent', () => {
+    const familyPack = {
+      metadata: { id: 'family', name: 'Family', version: '1', mode: 'dark' },
+      variants: {
+        dark: { mode: 'dark', elementStyles: { button: { cssVars: { '--button-family-color': 'gold' } } } },
+        light: { mode: 'light', elementStyles: {} },
+      },
+      elementStyles: {},
+    } as unknown as ModularThemePack;
+    const engine = new ThemeEngine(socket, [basePack, familyPack]);
+    expect(engine.resolveElementTheme('buttonPrimary').value.cssVars?.['--button-family-color']).toBe('gold');
+  });
+
   it('applies all element theme channels to the target and removes stale values on reapply', () => {
     const engine = new ThemeEngine(socket, [basePack, overridePack]);
     const target = document.createElement('div');
