@@ -27,6 +27,7 @@ export interface ConstellationMenuProps {
   constellations: ConstellationGroup[];
   selectedStarId?: string | null;
   onSelect: (star: ConstellationStar, constellation: ConstellationGroup) => void;
+  onDoubleClick?: (star: ConstellationStar, constellation: ConstellationGroup) => void;
   onSelectConstellation?: (constellation: ConstellationGroup) => void;
   emptyText?: string;
   className?: string;
@@ -47,6 +48,7 @@ export function ConstellationMenu({
   constellations,
   selectedStarId = null,
   onSelect,
+  onDoubleClick,
   onSelectConstellation,
   emptyText = 'No destinations available.',
   className = '',
@@ -124,6 +126,7 @@ export function ConstellationMenu({
                           aria-pressed={selected}
                           aria-label={star.description ? `${star.label}: ${star.description}` : star.label}
                           onClick={() => onSelect(star, constellation)}
+                          onDoubleClick={onDoubleClick ? () => onDoubleClick(star, constellation) : undefined}
                           data-skipo-theme-element="constellationStar"
                         >
                           {renderStar ? renderStar(star, selected) : (
