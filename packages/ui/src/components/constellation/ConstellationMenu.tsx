@@ -2,6 +2,7 @@
 
 import React from 'react';
 import '../../styles/constellation-menu.css';
+import { BaseButton } from '../base/BaseButton.js';
 
 export interface ConstellationStar {
   id: string;
@@ -94,14 +95,17 @@ export function ConstellationMenu({
                     )}
                   </div>
                   {onSelectConstellation && (
-                    <button
+                    <BaseButton
                       type="button"
+                      variant="ghost"
+                      size="sm"
+                      contentMode="inline"
                       className="floks-constellation-menu__group-action"
                       onClick={() => onSelectConstellation(constellation)}
                       aria-label={`Open ${constellation.label}`}
                     >
                       Open group
-                    </button>
+                    </BaseButton>
                   )}
                 </header>
 
@@ -110,8 +114,11 @@ export function ConstellationMenu({
                     const selected = star.id === selectedStarId;
                     return (
                       <li key={star.id} className="floks-constellation-menu__star-item">
-                        <button
+                        <BaseButton
                           type="button"
+                          variant="secondary"
+                          size="lg"
+                          contentMode="inline"
                           className={`floks-constellation-menu__star ${selected ? 'is-selected' : ''} ${starClassName}`.trim()}
                           disabled={star.disabled}
                           aria-pressed={selected}
@@ -127,7 +134,7 @@ export function ConstellationMenu({
                               {star.metadata && <span className="floks-constellation-menu__star-metadata">{star.metadata}</span>}
                             </>
                           )}
-                        </button>
+                        </BaseButton>
                       </li>
                     );
                   })}
