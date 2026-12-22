@@ -54,11 +54,12 @@ describe('ThemeEngine element override scoping', () => {
 
     expect(target.style.getPropertyValue('--element-accent')).toBe('purple');
     expect(target.style.getPropertyValue('background-color')).toBe('red');
-    expect(target.style.getPropertyValue('--skipo-effect-glow')).toBe('0 0 4px red');
-    expect(target.style.getPropertyValue('--skipo-asset-texture')).toBe('url(https://example.test/texture.png)');
+    expect(target.style.getPropertyValue('--skipo-element-glow')).toBe('0 0 4px red');
+    expect(target.style.getPropertyValue('--skipo-element-texture')).toBe('url(https://example.test/texture.png)');
 
     engine.clearElementOverride('menu.star');
-    engine.applyElementTheme('menu.star', target);
+    target.setAttribute('data-skipo-theme-element', 'menu.star');
+    engine.applyToDOM(target);
     expect(target.style.getPropertyValue('--element-accent')).toBe('');
     expect(target.style.getPropertyValue('background-color')).toBe('');
     expect(target.style.getPropertyValue('--skipo-effect-glow')).toBe('');
