@@ -6,6 +6,54 @@ import type {
 } from './types.js';
 import { mapSemanticTokensToCssVars } from './tokenMapper.js';
 import { resolveTypographyCascade } from './schema/cascade.js';
+import { validateModularThemePack } from './schema/themePack.schema.js';
+
+const appliedElementProperties = new WeakMap<HTMLElement, Set<string>>();
+const appliedRootProperties = new WeakMap<HTMLElement, Set<string>>();
+
+function toCssPropertyName(property: string): string {
+  return property.startsWith('--') ? property : property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+function elementValueToCssVariables(value: UIElementThemeValue): Record<string, string> {
+  const vars: Record<string, string> = { ...(value.cssVars ?? {}) };
+  const effects = value.effects;
+  if (effects) {
+    if (effects.animation) vars['--skipo-element-animation'] = effects.animation;
+    if (effects.transition) vars['--skipo-element-transition'] = effects.transition;
+    if (effects.glow) vars['--skipo-element-glow'] = effects.glow;
+    if (effects.filter) vars['--skipo-element-filter'] = effects.filter;
+    if (effects.transformHover) vars['--skipo-element-transform-hover'] = effects.transformHover;
+  }
+  const assets = value.assets;
+  if (assets) {
+    if (assets.wallpaper) vars['--skipo-element-wallpaper'] = assets.wallpaper;
+    if (assets.overlayImage) vars['--skipo-element-overlay-image'] = assets.overlayImage;
+    if (assets.texture) vars['--skipo-element-texture'] = assets.texture;
+    if (assets.iconGlyph) vars['--skipo-element-icon-glyph'] = assets.iconGlyph;
+    if (assets.mediaUrl) vars['--skipo-element-media-url'] = assets.mediaUrl;
+  }
+  return vars;
+}
+
+function applyScopedValue(target: HTMLElement, value: UIElementThemeValue): void {
+  const previous = appliedElementProperties.get(target) ?? new Set<string>();
+  const next = new Set<string>();
+  const variables = elementValueToCssVariables(value);
+  for (const [name, raw] of Object.entries(variables)) {
+    target.style.setProperty(name, raw);
+    next.add(name);
+  }
+  for (const [name, raw] of Object.entries(value.styles ?? {})) {
+    const property = toCssPropertyName(name);
+    target.style.setProperty(property, String(raw));
+    next.add(property);
+  }
+  for (const name of previous) {
+    if (!next.has(name)) target.style.removeProperty(name);
+  }
+  appliedElementProperties.set(target, next);
+}
 
 export class ThemeEngine {
   private socket: AppThemeSocket;
@@ -14,7 +62,6 @@ export class ThemeEngine {
   private activeMode: 'dark' | 'light' = 'dark';
   private elementOverrides = new Map<string, string>();
   private listeners = new Set<(state: ThemeApplicationState) => void>();
-  private appliedElementProperties = new WeakMap<HTMLElement, Set<string>>();
 
   constructor(
     socket: AppThemeSocket,
@@ -25,9 +72,15 @@ export class ThemeEngine {
     for (const pack of initialPacks) this.registerThemePack(pack);
     this.activeBasePackId = socket.defaultThemePackId || initialPacks[0]?.metadata.id || '';
     this.activeMode = initialMode;
+    if (this.activeBasePackId && !this.packs.has(this.activeBasePackId)) {
+      throw new Error(`Default theme pack "${this.activeBasePackId}" is not registered.`);
+    }
   }
 
-  public registerThemePack(pack: ModularThemePack): void { this.packs.set(pack.metadata.id, pack); }
+  public registerThemePack(pack: ModularThemePack): void {
+    const validated = validateModularThemePack(pack);
+    this.packs.set(validated.metadata.id, validated);
+  }
   public getThemePack(packId: string): ModularThemePack | undefined { return this.packs.get(packId); }
   public getAllThemePacks(): ModularThemePack[] { return Array.from(this.packs.values()); }
   public getSocket(): AppThemeSocket { return this.socket; }
@@ -78,19 +131,23 @@ export class ThemeEngine {
   }
 
   public batchSetElementOverrides(overrides: Record<string, string>): void {
-    for (const [elId, packId] of Object.entries(overrides)) {
-      if (this.socket.elementIds.includes(elId) && this.packs.has(packId)) {
-        this.elementOverrides.set(elId, packId);
+    for (const [elementId, packId] of Object.entries(overrides)) {
+      if (!this.socket.elementIds.includes(elementId)) {
+        throw new Error(`Element "${elementId}" is not part of app socket "${this.socket.appId}".`);
       }
+      if (!this.packs.has(packId)) throw new Error(`Theme pack "${packId}" is not registered.`);
+    }
+    for (const [elementId, packId] of Object.entries(overrides)) {
+      this.elementOverrides.set(elementId, packId);
     }
     this.notify();
     this.applyToDOM();
   }
 
   public getElementOverrides(): Record<string, string> {
-    const res: Record<string, string> = {};
-    for (const [elId, packId] of this.elementOverrides.entries()) res[elId] = packId;
-    return res;
+    const result: Record<string, string> = {};
+    for (const [elementId, packId] of this.elementOverrides.entries()) result[elementId] = packId;
+    return result;
   }
 
   public resolveElementTheme(elementId: string): {
@@ -112,11 +169,11 @@ export class ThemeEngine {
       if (defaultStyle) return { appliedPackId: targetPackId, appliedVariant: targetPack.metadata.mode || this.activeMode, isOverridden, isFallback: false, value: defaultStyle };
     }
 
-    const basePack = this.packs.get(this.activeBasePackId);
-    if (basePack) {
-      const baseModeVariant = basePack.variants?.[this.activeMode]?.elementStyles?.[elementId];
+    if (overridePackId) {
+      const basePack = this.packs.get(this.activeBasePackId);
+      const baseModeVariant = basePack?.variants?.[this.activeMode]?.elementStyles?.[elementId];
       if (baseModeVariant) return { appliedPackId: this.activeBasePackId, appliedVariant: this.activeMode, isOverridden: false, isFallback: false, value: baseModeVariant };
-      const baseDefaultStyle = basePack.elementStyles?.[elementId];
+      const baseDefaultStyle = basePack?.elementStyles?.[elementId];
       if (baseDefaultStyle) return { appliedPackId: this.activeBasePackId, appliedVariant: basePack.metadata.mode || this.activeMode, isOverridden: false, isFallback: false, value: baseDefaultStyle };
     }
 
@@ -124,63 +181,56 @@ export class ThemeEngine {
     return { appliedPackId: targetPackId, appliedVariant: this.activeMode, isOverridden, isFallback: true, value: fallback as UIElementThemeValue };
   }
 
+  /** Global semantic variables only. Element overrides are intentionally excluded. */
   public computeAllCssVariables(): Record<string, string> {
     const basePack = this.packs.get(this.activeBasePackId);
     const cssVars: Record<string, string> = {};
     const tokens = basePack?.variants?.[this.activeMode]?.tokens || basePack?.tokens;
     if (tokens) Object.assign(cssVars, mapSemanticTokensToCssVars(tokens));
-
-    const typo = basePack?.variants?.[this.activeMode]?.typography || basePack?.typography;
-    if (typo) {
-      const resolvedTypo = resolveTypographyCascade(typo, tokens?.accent.primary);
-      Object.assign(cssVars, resolvedTypo.cssVars);
+    const typography = basePack?.variants?.[this.activeMode]?.typography || basePack?.typography;
+    if (typography) {
+      const resolvedTypography = resolveTypographyCascade(typography, tokens?.accent.primary);
+      Object.assign(cssVars, resolvedTypography.cssVars);
     }
-
     return cssVars;
   }
 
-  /** Apply a single element's resolved theme without leaking overrides to siblings. */
-  public applyElementTheme(elementId: string, target: HTMLElement): void {
-    if (!this.socket.elementIds.includes(elementId)) {
-      throw new Error(`Element "${elementId}" is not part of app socket "${this.socket.appId}".`);
-    }
-    const resolved = this.resolveElementTheme(elementId);
-    const value = resolved.value;
-    const next = new Map<string, string>();
-    for (const [key, val] of Object.entries(value.cssVars || {})) next.set(key, val);
-    for (const [key, val] of Object.entries(value.styles || {})) {
-      const cssKey = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-      next.set(cssKey, String(val));
-    }
-    for (const [key, val] of Object.entries(value.effects || {})) {
-      next.set(`--skipo-effect-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`, val);
-    }
-    for (const [key, val] of Object.entries(value.assets || {})) {
-      next.set(`--skipo-asset-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`, val);
-    }
-    const previous = this.appliedElementProperties.get(target) || new Set<string>();
-    for (const key of previous) if (!next.has(key)) target.style.removeProperty(key);
-    for (const [key, val] of next) target.style.setProperty(key, val);
-    this.appliedElementProperties.set(target, new Set(next.keys()));
-    target.setAttribute('data-skipo-element-id', elementId);
-    target.setAttribute('data-skipo-element-theme-id', resolved.appliedPackId);
-    target.setAttribute('data-skipo-element-theme-mode', resolved.appliedVariant);
-    target.setAttribute('data-skipo-element-theme-fallback', String(resolved.isFallback));
+  public computeElementCssVariables(elementId: string): Record<string, string> {
+    return elementValueToCssVariables(this.resolveElementTheme(elementId).value);
   }
 
+  /** Apply global tokens to the root and element styles only to matching scoped targets. */
   public applyToDOM(target?: HTMLElement): void {
     if (typeof document === 'undefined') return;
     const root = target || document.documentElement;
     const vars = this.computeAllCssVariables();
-    for (const [key, val] of Object.entries(vars)) {
-      if (val) root.style.setProperty(key, val);
+    const previousRoot = appliedRootProperties.get(root) ?? new Set<string>();
+    const nextRoot = new Set<string>();
+    for (const [key, value] of Object.entries(vars)) {
+      root.style.setProperty(key, value);
+      nextRoot.add(key);
     }
+    for (const key of previousRoot) {
+      if (!nextRoot.has(key)) root.style.removeProperty(key);
+    }
+    appliedRootProperties.set(root, nextRoot);
+
     root.setAttribute('data-skipo-theme-id', this.activeBasePackId);
     root.setAttribute('data-skipo-theme-mode', this.activeMode);
     root.setAttribute('data-theme', this.activeMode);
     root.setAttribute('data-skipo-overrides-count', String(this.elementOverrides.size));
     if (this.activeMode === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
+
+    const scopedTargets = Array.from(root.querySelectorAll<HTMLElement>('[data-skipo-theme-element]'));
+    if (root.hasAttribute('data-skipo-theme-element')) scopedTargets.unshift(root);
+    const seen = new Set<HTMLElement>();
+    for (const element of scopedTargets) {
+      const elementId = element.getAttribute('data-skipo-theme-element');
+      if (!elementId || seen.has(element) || !this.socket.elementIds.includes(elementId)) continue;
+      seen.add(element);
+      applyScopedValue(element, this.resolveElementTheme(elementId).value);
+    }
   }
 
   public subscribe(fn: (state: ThemeApplicationState) => void): () => void {
