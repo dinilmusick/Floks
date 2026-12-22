@@ -49,7 +49,8 @@ describe('ThemeEngine element override scoping', () => {
     const engine = new ThemeEngine(socket, [basePack, overridePack]);
     const target = document.createElement('div');
     engine.setElementOverride('menu.star', 'override');
-    engine.applyElementTheme('menu.star', target);
+    target.setAttribute('data-skipo-theme-element', 'menu.star');
+    engine.applyToDOM(target);
 
     expect(target.style.getPropertyValue('--element-accent')).toBe('purple');
     expect(target.style.getPropertyValue('background-color')).toBe('red');
