@@ -6,7 +6,7 @@ const socket: AppThemeSocket = {
   appId: 'test-app',
   appName: 'Test App',
   version: '1',
-  elementIds: ['menu.star'],
+  elementIds: ['menu.star', 'button', 'buttonPrimary', 'field', 'inputField'],
   defaultThemePackId: 'base',
 };
 
@@ -57,6 +57,22 @@ describe('ThemeEngine element override scoping', () => {
     const engine = new ThemeEngine(socket, [basePack, familyPack]);
     engine.setBaseThemePack('family');
     expect(engine.resolveElementTheme('buttonPrimary').value.cssVars?.['--button-family-color']).toBe('gold');
+  });
+
+  it('applies a family-level override to all registered child variants', () => {
+    const familyOverride = {
+      metadata: { id: 'family-override', name: 'Family override', version: '1', mode: 'dark' },
+      variants: {
+        dark: { mode: 'dark', elementStyles: { field: { cssVars: { '--field-family-accent': 'teal' } } } },
+        light: { mode: 'light', elementStyles: {} },
+      },
+      elementStyles: {},
+    } as unknown as ModularThemePack;
+    const engine = new ThemeEngine(socket, [basePack, familyOverride]);
+    engine.setElementOverride('field', 'family-override');
+    const resolved = engine.resolveElementTheme('inputField');
+    expect(resolved.value.cssVars?.['--field-family-accent']).toBe('teal');
+    expect(resolved.isOverridden).toBe(true);
   });
 
   it('applies all element theme channels to the target and removes stale values on reapply', () => {
