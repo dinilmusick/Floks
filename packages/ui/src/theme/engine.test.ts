@@ -50,6 +50,7 @@ describe('ThemeEngine element override scoping', () => {
     const target = document.createElement('div');
     engine.setElementOverride('menu.star', 'override');
     target.setAttribute('data-skipo-theme-element', 'menu.star');
+    document.body.append(target);
     engine.applyToDOM(target);
 
     expect(target.style.getPropertyValue('--element-accent')).toBe('purple');
@@ -62,7 +63,7 @@ describe('ThemeEngine element override scoping', () => {
     engine.applyToDOM(target);
     expect(target.style.getPropertyValue('--element-accent')).toBe('');
     expect(target.style.getPropertyValue('background-color')).toBe('');
-    expect(target.style.getPropertyValue('--skipo-effect-glow')).toBe('');
-    expect(target.style.getPropertyValue('--skipo-asset-texture')).toBe('');
+    expect(target.style.getPropertyValue('--skipo-element-glow')).toBe('');
+    expect(target.style.getPropertyValue('--skipo-element-texture')).toBe('');
   });
 });
