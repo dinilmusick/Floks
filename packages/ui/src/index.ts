@@ -23,3 +23,4 @@ export {
 
 // Canonical FrnlTS-backed Components (frnl* prefix standard)
 export * from './frnl/index.js';
+export * from './components/constellation/index.js';
