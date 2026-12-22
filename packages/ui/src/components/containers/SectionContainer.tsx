@@ -16,7 +16,7 @@ export const SectionContainer = forwardRef<HTMLDivElement, SectionContainerProps
 }, ref) => {
   const [collapsed, setCollapsed] = useState(false);
   return (
-    <section ref={ref} data-skipo-theme-element="surface" className={`skipo-section-container ${className}`} {...props}>
+    <section ref={ref} data-skipo-theme-element="card" className={`skipo-section-container ${className}`} {...props}>
       <h3 onClick={() => collapsible && setCollapsed(!collapsed)}>{heading}</h3>
       {!collapsed && <div>{children}</div>}
     </section>
