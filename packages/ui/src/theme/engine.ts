@@ -6,6 +6,7 @@ import type {
 } from './types.js';
 import { mapSemanticTokensToCssVars } from './tokenMapper.js';
 import { resolveTypographyCascade } from './schema/cascade.js';
+import { centralLedger } from './elements.js';
 import { validateModularThemePack } from './schema/themePack.schema.js';
 
 const appliedElementProperties = new WeakMap<HTMLElement, Set<string>>();
@@ -161,20 +162,48 @@ export class ThemeEngine {
     const targetPackId = overridePackId || this.activeBasePackId;
     const targetPack = this.packs.get(targetPackId);
     const isOverridden = !!overridePackId;
+    const parentId = centralLedger.get(elementId)?.parentId;
 
-    if (targetPack) {
-      const modeVariant = targetPack.variants?.[this.activeMode]?.elementStyles?.[elementId];
-      if (modeVariant) return { appliedPackId: targetPackId, appliedVariant: this.activeMode, isOverridden, isFallback: false, value: modeVariant };
-      const defaultStyle = targetPack.elementStyles?.[elementId];
-      if (defaultStyle) return { appliedPackId: targetPackId, appliedVariant: targetPack.metadata.mode || this.activeMode, isOverridden, isFallback: false, value: defaultStyle };
+    const mergeValues = (parent?: UIElementThemeValue, own?: UIElementThemeValue): UIElementThemeValue => ({
+      cssVars: { ...(parent?.cssVars ?? {}), ...(own?.cssVars ?? {}) },
+      styles: { ...(parent?.styles ?? {}), ...(own?.styles ?? {}) },
+      effects: { ...(parent?.effects ?? {}), ...(own?.effects ?? {}) },
+      assets: { ...(parent?.assets ?? {}), ...(own?.assets ?? {}) },
+    });
+    const resolveFromPack = (pack?: ModularThemePack): UIElementThemeValue | undefined => {
+      if (!pack) return undefined;
+      const variantStyles = pack.variants?.[this.activeMode]?.elementStyles ?? {};
+      const own = variantStyles[elementId] ?? pack.elementStyles?.[elementId];
+      const parent = parentId
+        ? (variantStyles[parentId] ?? pack.elementStyles?.[parentId])
+        : undefined;
+      if (!own && !parent) return undefined;
+      return mergeValues(parent, own);
+    };
+
+    const targetValue = resolveFromPack(targetPack);
+    if (targetValue) {
+      return {
+        appliedPackId: targetPackId,
+        appliedVariant: this.activeMode,
+        isOverridden,
+        isFallback: false,
+        value: targetValue,
+      };
     }
 
     if (overridePackId) {
       const basePack = this.packs.get(this.activeBasePackId);
-      const baseModeVariant = basePack?.variants?.[this.activeMode]?.elementStyles?.[elementId];
-      if (baseModeVariant) return { appliedPackId: this.activeBasePackId, appliedVariant: this.activeMode, isOverridden: false, isFallback: false, value: baseModeVariant };
-      const baseDefaultStyle = basePack?.elementStyles?.[elementId];
-      if (baseDefaultStyle) return { appliedPackId: this.activeBasePackId, appliedVariant: basePack.metadata.mode || this.activeMode, isOverridden: false, isFallback: false, value: baseDefaultStyle };
+      const baseValue = resolveFromPack(basePack);
+      if (baseValue) {
+        return {
+          appliedPackId: this.activeBasePackId,
+          appliedVariant: this.activeMode,
+          isOverridden: false,
+          isFallback: false,
+          value: baseValue,
+        };
+      }
     }
 
     const fallback = this.socket.elementDefaults?.[elementId] || {};
