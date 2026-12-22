@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { ThemeEngine } from './engine.js';
+import type { AppThemeSocket, ModularThemePack } from './types.js';
+
+const socket: AppThemeSocket = {
+  appId: 'test-app',
+  appName: 'Test App',
+  version: '1',
+  elementIds: ['menu.star'],
+  defaultThemePackId: 'base',
+};
+
+const basePack = {
+  metadata: { id: 'base', name: 'Base', version: '1', mode: 'dark' },
+  variants: {
+    dark: { mode: 'dark', elementStyles: {} },
+    light: { mode: 'light', elementStyles: {} },
+  },
+  elementStyles: {},
+} as unknown as ModularThemePack;
+
+const overridePack = {
+  metadata: { id: 'override', name: 'Override', version: '1', mode: 'dark' },
+  variants: {
+    dark: {
+      mode: 'dark',
+      elementStyles: {
+        'menu.star': {
+          cssVars: { '--element-accent': 'purple' },
+          styles: { backgroundColor: 'red' },
+          effects: { glow: '0 0 4px red' },
+          assets: { texture: 'url(https://example.test/texture.png)' },
+        },
+      },
+    },
+    light: { mode: 'light', elementStyles: {} },
+  },
+  elementStyles: {},
+} as unknown as ModularThemePack;
+
+describe('ThemeEngine element override scoping', () => {
+  it('does not merge element override variables into global theme variables', () => {
+    const engine = new ThemeEngine(socket, [basePack, overridePack]);
+    engine.setElementOverride('menu.star', 'override');
+    expect(engine.computeAllCssVariables()).not.toHaveProperty('--element-accent');
+  });
+
+  it('applies all element theme channels to the target and removes stale values on reapply', () => {
+    const engine = new ThemeEngine(socket, [basePack, overridePack]);
+    const target = document.createElement('div');
+    engine.setElementOverride('menu.star', 'override');
+    engine.applyElementTheme('menu.star', target);
+
+    expect(target.style.getPropertyValue('--element-accent')).toBe('purple');
+    expect(target.style.getPropertyValue('background-color')).toBe('red');
+    expect(target.style.getPropertyValue('--skipo-effect-glow')).toBe('0 0 4px red');
+    expect(target.style.getPropertyValue('--skipo-asset-texture')).toBe('url(https://example.test/texture.png)');
+
+    engine.clearElementOverride('menu.star');
+    engine.applyElementTheme('menu.star', target);
+    expect(target.style.getPropertyValue('--element-accent')).toBe('');
+    expect(target.style.getPropertyValue('background-color')).toBe('');
+    expect(target.style.getPropertyValue('--skipo-effect-glow')).toBe('');
+    expect(target.style.getPropertyValue('--skipo-asset-texture')).toBe('');
+  });
+});
