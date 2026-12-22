@@ -158,11 +158,11 @@ export class ThemeEngine {
     isFallback: boolean;
     value: UIElementThemeValue;
   } {
-    const overridePackId = this.elementOverrides.get(elementId);
-    const targetPackId = overridePackId || this.activeBasePackId;
-    const targetPack = this.packs.get(targetPackId);
-    const isOverridden = !!overridePackId;
     const parentId = centralLedger.get(elementId)?.parentId;
+    const elementOverridePackId = this.elementOverrides.get(elementId);
+    const familyOverridePackId = parentId ? this.elementOverrides.get(parentId) : undefined;
+    const targetPackId = elementOverridePackId || familyOverridePackId || this.activeBasePackId;
+    const isOverridden = Boolean(elementOverridePackId || familyOverridePackId);
 
     const mergeValues = (parent?: UIElementThemeValue, own?: UIElementThemeValue): UIElementThemeValue => ({
       cssVars: { ...(parent?.cssVars ?? {}), ...(own?.cssVars ?? {}) },
@@ -170,7 +170,8 @@ export class ThemeEngine {
       effects: { ...(parent?.effects ?? {}), ...(own?.effects ?? {}) },
       assets: { ...(parent?.assets ?? {}), ...(own?.assets ?? {}) },
     });
-    const resolveFromPack = (pack?: ModularThemePack): UIElementThemeValue | undefined => {
+    const resolveFromPack = (packId: string): UIElementThemeValue | undefined => {
+      const pack = this.packs.get(packId);
       if (!pack) return undefined;
       const variantStyles = pack.variants?.[this.activeMode]?.elementStyles ?? {};
       const own = variantStyles[elementId] ?? pack.elementStyles?.[elementId];
@@ -181,33 +182,33 @@ export class ThemeEngine {
       return mergeValues(parent, own);
     };
 
-    const targetValue = resolveFromPack(targetPack);
-    if (targetValue) {
-      return {
-        appliedPackId: targetPackId,
-        appliedVariant: this.activeMode,
-        isOverridden,
-        isFallback: false,
-        value: targetValue,
-      };
-    }
+    const candidatePackIds = [
+      elementOverridePackId,
+      familyOverridePackId,
+      this.activeBasePackId,
+    ].filter((id, index, all): id is string => Boolean(id) && all.indexOf(id) === index);
 
-    if (overridePackId) {
-      const basePack = this.packs.get(this.activeBasePackId);
-      const baseValue = resolveFromPack(basePack);
-      if (baseValue) {
+    for (const packId of candidatePackIds) {
+      const value = resolveFromPack(packId);
+      if (value) {
         return {
-          appliedPackId: this.activeBasePackId,
+          appliedPackId: packId,
           appliedVariant: this.activeMode,
-          isOverridden: false,
+          isOverridden: packId !== this.activeBasePackId,
           isFallback: false,
-          value: baseValue,
+          value,
         };
       }
     }
 
     const fallback = this.socket.elementDefaults?.[elementId] || {};
-    return { appliedPackId: targetPackId, appliedVariant: this.activeMode, isOverridden, isFallback: true, value: fallback as UIElementThemeValue };
+    return {
+      appliedPackId: targetPackId,
+      appliedVariant: this.activeMode,
+      isOverridden,
+      isFallback: true,
+      value: fallback as UIElementThemeValue,
+    };
   }
 
   /** Global semantic variables only. Element overrides are intentionally excluded. */
