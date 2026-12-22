@@ -114,8 +114,7 @@
   "dependencies": {
     "@dinilmusick/gutts": "2.2.6",
     "@ultrst-armada/frnlts": "^0.5.26",
-    "zod": "^3.24.1",
-    "@xyflow/react": "^12.8.6"
+    "zod": "^3.24.1"
   },
   "peerDependencies": {
     "lucide-react": ">=0.300.0",
@@ -123,7 +122,8 @@
     "react-dom": "^18.0.0 || ^19.0.0",
     "@types/react": "^18.0.0 || ^19.0.0",
     "d3-force": "^3.0.0",
-    "zustand": "^5.0.3"
+    "zustand": "^5.0.3",
+    "@xyflow/react": "^12.8.6 || ^13.0.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^7.0.1",
@@ -163,6 +163,9 @@
       "optional": true
     },
     "zustand": {
+      "optional": true
+    },
+    "@xyflow/react": {
       "optional": true
     }
   },
