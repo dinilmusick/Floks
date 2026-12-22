@@ -31,7 +31,7 @@
 .skipo-btn--success { background: var(--skipo-success); color: var(--skipo-success-fg); }
 .skipo-btn--warning { background: var(--skipo-warning); color: var(--skipo-warning-fg); }
 .skipo-btn--ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--skipo-text); }
-.skipo-btn--ghost:hover { background: rgba(0,0,0,0.1); border: var(--skipo-border); }
+.skipo-btn--ghost:hover { background: color-mix(in srgb, var(--skipo-text) 8%, transparent); border: var(--skipo-border); }
 
 .skipo-input {
   width: 100%;
@@ -79,7 +79,7 @@
   transition: all 0.1s ease;
 }
 .skipo-card--surface { background: var(--skipo-matte-bg); }
-.skipo-card--subtle { background: rgba(0,0,0,0.1); }
+.skipo-card--subtle { background: color-mix(in srgb, var(--skipo-text) 8%, transparent); }
 .skipo-card--base { background: var(--skipo-bg); }
 .skipo-card--sm { box-shadow: var(--skipo-shadow-btn); }
 .skipo-card--md { box-shadow: var(--skipo-shadow); }
@@ -91,18 +91,18 @@
   font-size: 10px;
   font-weight: 900;
   text-transform: uppercase;
-  border-radius: 4px;
+  border-radius: var(--skipo-radius-sm);
 }
 .skipo-badge--accent { background: var(--skipo-accent); color: var(--skipo-accent-fg); }
 .skipo-badge--success { background: var(--skipo-success); color: var(--skipo-success-fg); }
 
 .skipo-toggle {
   appearance: none;
-  width: 32px;
-  height: 18px;
+  width: var(--skipo-toggle-width, 32px);
+  height: var(--skipo-toggle-height, 18px);
   background: var(--skipo-matte-bg);
   border: var(--skipo-border);
-  border-radius: 9px;
+  border-radius: var(--skipo-toggle-radius, 999px);
   position: relative;
   cursor: pointer;
 }
@@ -111,7 +111,7 @@
   content: '';
   position: absolute;
   top: 1px; left: 1px;
-  width: 12px; height: 12px;
+  width: var(--skipo-toggle-thumb-size, 12px); height: var(--skipo-toggle-thumb-size, 12px);
   background: var(--skipo-text);
   border-radius: 50%;
   transition: 0.2s;
