@@ -130,7 +130,7 @@ export const FLOKS_COMPONENT_REGISTRY: Record<string, ComponentThemeContract> = 
       { id: 'compatible-hover', parameters: [] },
     ],
     parameters: [
-      { id: 'color', type: 'color', default: '#ffaa00' },
+      { id: 'color', type: 'color', default: 'var(--skipo-accent)' },
       { id: 'radius', type: 'dimension', default: '6px' },
       { id: 'glowRadius', type: 'dimension', default: '12px' },
     ],
@@ -154,7 +154,7 @@ export const FLOKS_COMPONENT_REGISTRY: Record<string, ComponentThemeContract> = 
       { id: 'error', parameters: [] },
     ],
     parameters: [
-      { id: 'strokeColor', type: 'color', default: '#00ffff' },
+      { id: 'strokeColor', type: 'color', default: 'var(--skipo-info)' },
       { id: 'strokeWidth', type: 'dimension', default: '2px' },
       { id: 'opacity', type: 'number', default: 1 },
     ],
