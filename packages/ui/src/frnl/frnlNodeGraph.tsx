@@ -154,8 +154,8 @@ export const frnlNodeGraph: React.FC<FrnlNodeGraphProps> = ({
         nodesConnectable={editable}
         elementsSelectable={editable}
         fitView={fitView}
-        onNodesChange={(changes) => frnl.events.nodesChange(changes)}
-        onEdgesChange={(changes) => frnl.events.edgesChange(changes)}
+        onNodesChange={(changes) => frnl.events.nodesChange(Array.from(changes))}
+        onEdgesChange={(changes) => frnl.events.edgesChange(Array.from(changes))}
         onConnect={(connection) => editable && frnl.events.connect(connection)}
         onNodeClick={(event, node) => editable && frnl.events.nodeClick({ event, node })}
         onNodeDragStop={(event, node) => editable && frnl.events.nodeDrag({ event, node })}
