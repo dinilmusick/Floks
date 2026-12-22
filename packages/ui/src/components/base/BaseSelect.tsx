@@ -14,7 +14,7 @@ export const BaseSelect = forwardRef<HTMLSelectElement, BaseSelectProps>(({
   ...props
 }, ref) => {
   return (
-    <select ref={ref} data-skipo-theme-element="field" className={`skipo-select ${className}`} data-error={error} {...props}>
+    <select ref={ref} data-skipo-theme-element="selectDropdown" className={`skipo-select ${className}`} data-error={error} {...props}>
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   );
