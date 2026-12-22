@@ -3,6 +3,22 @@ import type { UIElementDefinition } from './types.js';
 export const CANONICAL_ELEMENTS_DOMAIN: UIElementDefinition[] = [
   // Canonical reusable navigation components
   {
+    id: 'tilesMenu',
+    name: 'Tiles Menu',
+    category: 'navigation',
+    description: 'Searchable, selectable collection of reusable navigation tiles.',
+    cssVariables: ['--skipo-tiles-grid-gap', '--skipo-tiles-tile-padding'],
+    firstDefinedByApp: 'floks'
+  },
+  {
+    id: 'tile',
+    name: 'Navigation Tile',
+    category: 'navigation',
+    description: 'Selectable tile primitive used by TilesMenu.',
+    cssVariables: ['--skipo-surface', '--skipo-border-color', '--skipo-accent'],
+    firstDefinedByApp: 'floks'
+  },
+  {
     id: 'constellationMenu',
     name: 'Constellation Menu',
     category: 'navigation',
