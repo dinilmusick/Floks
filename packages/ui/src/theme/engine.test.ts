@@ -55,6 +55,7 @@ describe('ThemeEngine element override scoping', () => {
       elementStyles: {},
     } as unknown as ModularThemePack;
     const engine = new ThemeEngine(socket, [basePack, familyPack]);
+    engine.setBaseThemePack('family');
     expect(engine.resolveElementTheme('buttonPrimary').value.cssVars?.['--button-family-color']).toBe('gold');
   });
 
