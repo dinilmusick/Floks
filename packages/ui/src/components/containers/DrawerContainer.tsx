@@ -20,7 +20,7 @@ export const DrawerContainer = forwardRef<HTMLDivElement, DrawerContainerProps>(
   return (
     <>
       <div className="skipo-modal-overlay" onClick={onClose} />
-      <div ref={ref} className={`skipo-drawer-container skipo-drawer--${position} ${className}`} {...props}>
+      <div ref={ref} data-skipo-theme-element="surface" className={`skipo-drawer-container skipo-drawer--${position} ${className}`} {...props}>
         {children}
       </div>
     </>
