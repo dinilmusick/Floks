@@ -17,6 +17,11 @@
   box-shadow: var(--skipo-shadow-btn-hover);
   transform: var(--skipo-btn-hover-transform, translate(-1px, -1px));
 }
+.skipo-btn:focus-visible {
+  outline: var(--skipo-focus-ring-width, 2px) solid var(--skipo-focus-ring-color, var(--skipo-accent));
+  outline-offset: var(--skipo-focus-ring-offset, 3px);
+}
+.skipo-btn:disabled { opacity: var(--skipo-disabled-opacity, 0.5); cursor: not-allowed; }
 .skipo-btn:active {
   box-shadow: var(--skipo-shadow-btn-active);
   transform: var(--skipo-btn-active-transform, translate(1px, 1px));
@@ -46,6 +51,14 @@
   outline: none;
 }
 .skipo-input:focus { border-color: var(--skipo-field-focus-border, var(--skipo-accent)); }
+.skipo-input:focus-visible,
+.skipo-textarea:focus-visible,
+.skipo-select:focus-visible {
+  outline: var(--skipo-focus-ring-width, 2px) solid var(--skipo-field-focus-ring, var(--skipo-accent));
+  outline-offset: var(--skipo-focus-ring-offset, 3px);
+}
+.skipo-input[data-error="true"],
+.skipo-select[data-error="true"] { border-color: var(--skipo-danger); }
 
 .skipo-textarea {
   width: 100%;
@@ -84,6 +97,8 @@
 .skipo-card--sm { box-shadow: var(--skipo-shadow-btn); }
 .skipo-card--md { box-shadow: var(--skipo-shadow); }
 .skipo-card--lg { box-shadow: var(--skipo-shadow-hover); }
+.skipo-card--interactive { cursor: pointer; }
+.skipo-card--interactive:hover { border-color: var(--skipo-accent); }
 
 .skipo-badge {
   border: var(--skipo-border);
@@ -95,6 +110,10 @@
 }
 .skipo-badge--accent { background: var(--skipo-accent); color: var(--skipo-accent-fg); }
 .skipo-badge--success { background: var(--skipo-success); color: var(--skipo-success-fg); }
+.skipo-badge--warning { background: var(--skipo-warning); color: var(--skipo-warning-fg); }
+.skipo-badge--danger { background: var(--skipo-danger); color: var(--skipo-danger-fg); }
+.skipo-badge--info { background: var(--skipo-info); color: var(--skipo-info-fg); }
+.skipo-badge--neutral { background: var(--skipo-matte-bg-hover); color: var(--skipo-text); }
 
 .skipo-toggle {
   appearance: none;
@@ -107,6 +126,8 @@
   cursor: pointer;
 }
 .skipo-toggle:checked { background: var(--skipo-success); }
+.skipo-toggle:focus-visible { outline: var(--skipo-focus-ring-width, 2px) solid var(--skipo-focus-ring-color, var(--skipo-accent)); outline-offset: var(--skipo-focus-ring-offset, 3px); }
+.skipo-toggle:disabled { opacity: var(--skipo-disabled-opacity, 0.5); cursor: not-allowed; }
 .skipo-toggle::after {
   content: '';
   position: absolute;
