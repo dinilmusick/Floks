@@ -6,7 +6,6 @@
       "dependencies": {
         "@dinilmusick/gutts": "2.2.6",
         "@ultrst-armada/frnlts": "^0.5.26",
-        "@xyflow/react": "^12.8.6",
         "zod": "^3.24.1",
       },
       "devDependencies": {
@@ -27,6 +26,7 @@
       },
       "peerDependencies": {
         "@types/react": "^18.0.0 || ^19.0.0",
+        "@xyflow/react": "^12.8.6 || ^13.0.0",
         "d3-force": "^3.0.0",
         "lucide-react": ">=0.300.0",
         "react": "^18.0.0 || ^19.0.0",
@@ -35,6 +35,7 @@
       },
       "optionalPeers": [
         "@types/react",
+        "@xyflow/react",
         "d3-force",
         "lucide-react",
         "react",
