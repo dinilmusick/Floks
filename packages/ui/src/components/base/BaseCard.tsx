@@ -17,7 +17,7 @@ export const BaseCard = forwardRef<HTMLDivElement, BaseCardProps>(({
   ...props
 }, ref) => {
   return (
-    <div ref={ref} data-skipo-theme-element="surface" className={`skipo-card skipo-card--${variant} skipo-card--${depth} ${interactive ? 'skipo-card--interactive' : ''} ${className}`} {...props}>
+    <div ref={ref} data-skipo-theme-element="card" className={`skipo-card skipo-card--${variant} skipo-card--${depth} ${interactive ? 'skipo-card--interactive' : ''} ${className}`} {...props}>
       {children}
     </div>
   );
