@@ -81,7 +81,7 @@ try {
   const typedConsumer = path.join(temp, "consumer-with-optional-peers");
   await import("node:fs/promises").then(({ mkdir }) => mkdir(typedConsumer));
   await writeFile(path.join(typedConsumer, "package.json"), JSON.stringify({ private: true, type: "module" }, null, 2));
-  const optionalPeerSpecs = Object.entries(packedManifest.peerDependenciesMeta || {}).filter(([name, meta]) => meta?.optional && packedManifest.peerDependencies?.[name]).map(([name]) => name + "@" + packedManifest.peerDependencies[name]);
+  const optionalPeerSpecs = Object.entries(packedManifest.peerDependenciesMeta || {}).filter(([name, meta]) => name !== "@xyflow/react" && meta?.optional && packedManifest.peerDependencies?.[name]).map(([name]) => name + "@" + packedManifest.peerDependencies[name]);
   // Verify that the published package can coexist with a host app on React Flow 13
   // while retaining its own v12 runtime for the legacy Floks graph component.
   const hostCompatibilitySpecs = ["@xyflow/react@13.0.3"];
