@@ -27,6 +27,7 @@ export interface ConstellationMenuProps {
   constellations: ConstellationGroup[];
   selectedStarId?: string | null;
   onSelect: (star: ConstellationStar, constellation: ConstellationGroup) => void;
+  onSelectEvent?: (star: ConstellationStar, constellation: ConstellationGroup, event: React.MouseEvent<HTMLButtonElement>) => void;
   onDoubleClick?: (star: ConstellationStar, constellation: ConstellationGroup, event: React.MouseEvent<HTMLButtonElement>) => void;
   onReorder?: (orderedStarIds: string[]) => void;
   onSelectConstellation?: (constellation: ConstellationGroup) => void;
@@ -49,6 +50,7 @@ export function ConstellationMenu({
   constellations,
   selectedStarId = null,
   onSelect,
+  onSelectEvent,
   onDoubleClick,
   onReorder,
   onSelectConstellation,
@@ -149,7 +151,10 @@ export function ConstellationMenu({
                             setDraggedStarId(null);
                           } : undefined}
                           onDragEnd={onReorder ? () => setDraggedStarId(null) : undefined}
-                          onClick={() => onSelect(star, constellation)}
+                          onClick={(event) => {
+                            onSelect(star, constellation);
+                            onSelectEvent?.(star, constellation, event);
+                          }}
                           onDoubleClick={onDoubleClick ? (event) => onDoubleClick(star, constellation, event) : undefined}
                           data-skipo-theme-element="constellationStar"
                         >
