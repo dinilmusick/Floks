@@ -18,7 +18,7 @@ export const BaseInput = forwardRef<HTMLInputElement, BaseInputProps>(({
   return (
     <div className={`skipo-input-wrapper ${className}`}>
       {leadingIcon && <span className="skipo-input-icon">{leadingIcon}</span>}
-      <input ref={ref} data-skipo-theme-element="field" className={`skipo-input ${inputClassName}`.trim()} data-error={error} {...props} />
+      <input ref={ref} data-skipo-theme-element="inputField" className={`skipo-input ${inputClassName}`.trim()} data-error={error} {...props} />
     </div>
   );
 });
