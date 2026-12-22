@@ -4,6 +4,9 @@ import { defineFrnlComponent } from '@ultrst-armada/frnlts';
 import { useFrnlComponent } from '@ultrst-armada/frnlts/react';
 import { useFloksFrnlStore } from '../../frnl/store.js';
 import { BaseButton } from '../base/BaseButton.js';
+import { BaseCard } from '../base/BaseCard.js';
+import { BaseInput } from '../base/BaseInput.js';
+import '../../styles/tiles-menu.css';
 
 export interface FrnlTileRecord {
   id: string;
@@ -54,8 +57,8 @@ export function TilesMenu<T extends FrnlTileRecord>({
   onSelect,
   onCreate,
   renderTile,
-  tileClassName,
-  gridClassName,
+  tileClassName = '',
+  gridClassName = '',
   draggable = false,
   onReorder,
 }: TilesMenuProps<T>) {
@@ -67,6 +70,7 @@ export function TilesMenu<T extends FrnlTileRecord>({
   const [draggedId, setDraggedId] = React.useState<string | null>(null);
   const [dragOverId, setDragOverId] = React.useState<string | null>(null);
   const canDrag = draggable && Boolean(onReorder) && !query.trim();
+
   const handleDropOnTile = (targetId: string) => {
     if (!canDrag || !draggedId || draggedId === targetId || !onReorder) {
       setDraggedId(null);
@@ -86,6 +90,7 @@ export function TilesMenu<T extends FrnlTileRecord>({
     setDraggedId(null);
     setDragOverId(null);
   };
+
   const state = error ? 'error' : loading ? 'loading' : 'idle';
   const filtered = useMemo(() => {
     if (loading) return [];
@@ -94,6 +99,7 @@ export function TilesMenu<T extends FrnlTileRecord>({
       tile.title.toLowerCase().includes(search) ||
       (tile.description ?? '').toLowerCase().includes(search));
   }, [loading, query, tiles]);
+
   const properties = useMemo(() => ({
     role: 'region',
     label: title,
@@ -103,11 +109,12 @@ export function TilesMenu<T extends FrnlTileRecord>({
     selectedId,
     visibleTiles: filtered.map(({ id, title }) => ({ id, title })),
   }), [filtered, query, selectedId, tiles.length, title]);
+
   const handlers = useMemo(() => ({
     'tilesMenu.idle.search': (value: unknown) => setQuery(String(value ?? '')),
     'tilesMenu.idle.select': (value: unknown) => {
-      const id = typeof value === 'string' ? value : (value as { id?: string } | null)?.id;
-      const tile = filtered.find((entry) => entry.id === id);
+      const selected = typeof value === 'string' ? value : (value as { id?: string } | null)?.id;
+      const tile = filtered.find((entry) => entry.id === selected);
       if (!tile) throw new Error('The requested tile is not visible in this menu.');
       setSelectedId(tile.id);
       onSelect(tile);
@@ -115,6 +122,7 @@ export function TilesMenu<T extends FrnlTileRecord>({
     'tilesMenu.idle.create': () => onCreate?.(),
     'tilesMenu.error.dismiss': () => {},
   }), [filtered, onCreate, onSelect]);
+
   const frnl = useFrnlComponent({
     id: componentId,
     definition: tilesMenuDefinition,
@@ -125,16 +133,32 @@ export function TilesMenu<T extends FrnlTileRecord>({
   });
 
   return (
-    <section id={componentId} data-frnl-component="tilesMenu" data-frnl-state={frnl.state} aria-label={title} className="w-full font-mono text-[var(--skipo-text)]">
-      <header className="flex flex-wrap items-center gap-3 mb-4">
-        <div className="flex-1 min-w-[220px]">
-          <h2 className="text-sm font-black uppercase tracking-wider">{title}</h2>
-          {subtitle && <p className="text-[10px] text-[var(--skipo-text-muted)] mt-1">{subtitle}</p>}
+    <section
+      id={componentId}
+      data-frnl-component="tilesMenu"
+      data-frnl-state={frnl.state}
+      data-skipo-theme-element="tilesMenu"
+      aria-label={title}
+      className="floks-tiles-menu"
+    >
+      <header className="floks-tiles-menu__header">
+        <div className="floks-tiles-menu__heading">
+          <h2 className="floks-tiles-menu__title">{title}</h2>
+          {subtitle && <p className="floks-tiles-menu__subtitle">{subtitle}</p>}
         </div>
-        <div className="flex gap-2">
-          <label className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--skipo-text-muted)]" />
-            <input value={query} onChange={(e) => { setQuery(e.target.value); frnl.events.search(e.target.value); }} placeholder={searchPlaceholder} className="h-8 w-48 bg-[var(--skipo-bg)] border border-[var(--skipo-border-color)] pl-8 pr-2 text-xs outline-none" />
+        <div className="floks-tiles-menu__actions">
+          <label className="floks-tiles-menu__search">
+            <Search size={13} className="floks-tiles-menu__search-icon" aria-hidden="true" />
+            <BaseInput
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                frnl.events.search(event.target.value);
+              }}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              inputClassName="floks-tiles-menu__search-input"
+            />
           </label>
           {onCreate && (
             <BaseButton
@@ -144,44 +168,53 @@ export function TilesMenu<T extends FrnlTileRecord>({
               onClick={() => frnl.events.create(undefined)}
               label={createLabel}
               icon={<Plus size={19} strokeWidth={2.6} />}
-              className="h-9 w-9 p-0 flex items-center justify-center"
+              className="floks-tiles-menu__create"
             />
           )}
         </div>
       </header>
-      {error && <div className="mb-3 border border-red-500/70 bg-red-500/10 p-3 text-xs text-red-300">{error}</div>}
-      {loading ? <div className="border border-dashed border-[var(--skipo-border-color)] p-8 text-center text-xs text-[var(--skipo-text-muted)]">LOADING...</div> :
-        filtered.length === 0 ? <div className="border border-dashed border-[var(--skipo-border-color)] p-8 text-center text-xs text-[var(--skipo-text-muted)]">{emptyText}</div> :
-        <div className={gridClassName ?? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'}>
+
+      {error && <div className="floks-tiles-menu__error" role="alert">{error}</div>}
+      {loading ? (
+        <div className="floks-tiles-menu__state" role="status">Loading...</div>
+      ) : filtered.length === 0 ? (
+        <div className="floks-tiles-menu__state" role="status">{emptyText}</div>
+      ) : (
+        <div className={`floks-tiles-menu__grid ${gridClassName}`.trim()}>
           {filtered.map((tile) => {
             const selected = selectedId === tile.id;
             const isDragged = draggedId === tile.id;
             const isDragOver = dragOverId === tile.id && draggedId !== tile.id;
             return (
-              <div
+              <BaseCard
                 key={tile.id}
                 role="button"
                 tabIndex={0}
+                variant="surface"
+                depth="sm"
+                interactive
                 draggable={canDrag}
                 data-draggable-tile={canDrag ? 'true' : undefined}
-                onDragStart={(e) => {
+                data-skipo-theme-element="tile"
+                aria-pressed={selected}
+                onDragStart={(event) => {
                   if (!canDrag) return;
                   setDraggedId(tile.id);
-                  e.dataTransfer.effectAllowed = 'move';
-                  try { e.dataTransfer.setData('text/plain', tile.id); } catch {}
+                  event.dataTransfer.effectAllowed = 'move';
+                  try { event.dataTransfer.setData('text/plain', tile.id); } catch {}
                 }}
-                onDragOver={(e) => {
+                onDragOver={(event) => {
                   if (!canDrag || !draggedId || draggedId === tile.id) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
                   if (dragOverId !== tile.id) setDragOverId(tile.id);
                 }}
                 onDragLeave={() => {
                   if (dragOverId === tile.id) setDragOverId(null);
                 }}
-                onDrop={(e) => {
+                onDrop={(event) => {
                   if (!canDrag) return;
-                  e.preventDefault();
+                  event.preventDefault();
                   handleDropOnTile(tile.id);
                 }}
                 onDragEnd={() => {
@@ -189,20 +222,27 @@ export function TilesMenu<T extends FrnlTileRecord>({
                   setDragOverId(null);
                 }}
                 onClick={() => frnl.events.select(tile.id)}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
                     frnl.events.select(tile.id);
                   }
                 }}
-                className={`${tileClassName ?? 'p-4'} text-left border-2 bg-[var(--skipo-surface)] transition-colors cursor-pointer min-w-0 ${isDragged ? 'opacity-60' : ''} ${isDragOver ? 'border-[var(--skipo-accent)] ring-1 ring-[var(--skipo-accent)]' : selected ? 'border-[var(--skipo-accent)]' : 'border-[var(--skipo-border-color)] hover:border-[var(--skipo-accent)]'}`}
+                className={`floks-tiles-menu__tile ${selected ? 'is-selected' : ''} ${isDragged ? 'is-dragged' : ''} ${isDragOver ? 'is-drag-over' : ''} ${tileClassName}`.trim()}
               >
-                {renderTile ? renderTile(tile, selected) : <><div className="flex items-center gap-2 text-xs font-black uppercase">{tile.icon}{tile.title}</div><p className="mt-2 text-[11px] text-[var(--skipo-text-muted)]">{tile.description}</p>{tile.metadata && <div className="mt-2 text-[10px]">{tile.metadata}</div>}</>}
-              </div>
+                {renderTile ? renderTile(tile, selected) : (
+                  <>
+                    <div className="floks-tiles-menu__tile-heading">{tile.icon}{tile.title}</div>
+                    {tile.description && <p className="floks-tiles-menu__tile-description">{tile.description}</p>}
+                    {tile.metadata && <div className="floks-tiles-menu__tile-metadata">{tile.metadata}</div>}
+                  </>
+                )}
+              </BaseCard>
             );
           })}
-        </div>}
+        </div>
+      )}
     </section>
   );
 }
