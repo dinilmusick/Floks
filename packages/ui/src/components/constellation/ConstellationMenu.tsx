@@ -27,6 +27,9 @@ export interface ConstellationMenuProps {
   constellations: ConstellationGroup[];
   selectedStarId?: string | null;
   onSelect: (star: ConstellationStar, constellation: ConstellationGroup) => void;
+  onSelectEvent?: (star: ConstellationStar, constellation: ConstellationGroup, event: React.MouseEvent<HTMLButtonElement>) => void;
+  onDoubleClick?: (star: ConstellationStar, constellation: ConstellationGroup, event: React.MouseEvent<HTMLButtonElement>) => void;
+  onReorder?: (orderedStarIds: string[]) => void;
   onSelectConstellation?: (constellation: ConstellationGroup) => void;
   emptyText?: string;
   className?: string;
@@ -47,6 +50,9 @@ export function ConstellationMenu({
   constellations,
   selectedStarId = null,
   onSelect,
+  onSelectEvent,
+  onDoubleClick,
+  onReorder,
   onSelectConstellation,
   emptyText = 'No destinations available.',
   className = '',
@@ -57,6 +63,7 @@ export function ConstellationMenu({
   const generatedId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const componentId = id ?? `floks-constellation-menu-${generatedId}`;
   const headingId = `${componentId}-title`;
+  const [draggedStarId, setDraggedStarId] = React.useState<string | null>(null);
 
   return (
     <nav
@@ -123,7 +130,32 @@ export function ConstellationMenu({
                           disabled={star.disabled}
                           aria-pressed={selected}
                           aria-label={star.description ? `${star.label}: ${star.description}` : star.label}
-                          onClick={() => onSelect(star, constellation)}
+                          draggable={Boolean(onReorder)}
+                          onDragStart={onReorder ? (event) => {
+                            setDraggedStarId(star.id);
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/plain', star.id);
+                          } : undefined}
+                          onDragOver={onReorder ? (event) => event.preventDefault() : undefined}
+                          onDrop={onReorder ? (event) => {
+                            event.preventDefault();
+                            const sourceId = draggedStarId || event.dataTransfer.getData('text/plain');
+                            if (!sourceId || sourceId === star.id) return;
+                            const orderedIds = constellations.flatMap((group) => group.stars.map((entry) => entry.id));
+                            const from = orderedIds.indexOf(sourceId);
+                            const to = orderedIds.indexOf(star.id);
+                            if (from < 0 || to < 0) return;
+                            const next = [...orderedIds];
+                            next.splice(to, 0, next.splice(from, 1)[0]);
+                            onReorder(next);
+                            setDraggedStarId(null);
+                          } : undefined}
+                          onDragEnd={onReorder ? () => setDraggedStarId(null) : undefined}
+                          onClick={(event) => {
+                            onSelect(star, constellation);
+                            onSelectEvent?.(star, constellation, event);
+                          }}
+                          onDoubleClick={onDoubleClick ? (event) => onDoubleClick(star, constellation, event) : undefined}
                           data-skipo-theme-element="constellationStar"
                         >
                           {renderStar ? renderStar(star, selected) : (

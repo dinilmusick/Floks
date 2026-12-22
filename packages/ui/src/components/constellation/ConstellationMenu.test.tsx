@@ -21,6 +21,20 @@ describe('ConstellationMenu', () => {
     expect(onSelect).toHaveBeenCalledWith(groups[0].stars[0], groups[0]);
   });
 
+  it('keeps single-click selection separate from the double-click detail action', () => {
+    const onSelect = vi.fn();
+    const onSelectEvent = vi.fn();
+    const onDoubleClick = vi.fn();
+    render(<ConstellationMenu constellations={groups} onSelect={onSelect} onSelectEvent={onSelectEvent} onDoubleClick={onDoubleClick} />);
+    const star = screen.getByRole('button', { name: 'Hydra: Storage and backups' });
+    fireEvent.click(star);
+    fireEvent.doubleClick(star);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith(groups[0].stars[0], groups[0]);
+    expect(onSelectEvent).toHaveBeenCalledWith(groups[0].stars[0], groups[0], expect.anything());
+    expect(onDoubleClick).toHaveBeenCalledWith(groups[0].stars[0], groups[0], expect.anything());
+  });
+
   it('exposes selection state and prevents disabled destinations from activating', () => {
     const onSelect = vi.fn();
     render(<ConstellationMenu constellations={groups} selectedStarId="hydra" onSelect={onSelect} />);
