@@ -118,7 +118,7 @@ export function SkipoThemeProvider({
 
   useEffect(() => {
     if (engine) {
-      engine.applyToDOM(rootRef.current ?? undefined);
+      engine.applyToDOM();
       setThemeState(engine.getMode());
       setThemePackState(getEngineThemePack(engine, initialPack));
       setElementOverrides(engine.getElementOverrides());
