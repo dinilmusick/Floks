@@ -194,7 +194,7 @@ export class ThemeEngine {
         return {
           appliedPackId: packId,
           appliedVariant: this.activeMode,
-          isOverridden: packId !== this.activeBasePackId,
+          isOverridden: packId === elementOverridePackId || packId === familyOverridePackId,
           isFallback: false,
           value,
         };
