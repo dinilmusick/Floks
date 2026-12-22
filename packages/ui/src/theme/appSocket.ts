@@ -59,6 +59,7 @@ export const depmThemeSocket: AppThemeSocket = createAppThemeSocket({
     'buttonGhost',
     'inputField',
     'selectDropdown',
+    'textareaField',
     'badge',
     'kanbanBoard',
     'documentCard',
