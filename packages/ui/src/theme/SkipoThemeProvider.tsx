@@ -35,7 +35,14 @@ function getEngineThemePack(engine: ThemeEngine, fallback: SkipoThemePack): Skip
   const variant = pack.variants?.[engine.getMode()];
   const tokens = variant?.tokens ?? pack.tokens ?? fallback.tokens;
   return {
-    metadata: { ...pack.metadata, mode: engine.getMode() },
+    metadata: {
+      id: pack.metadata.id ?? fallback.metadata.id,
+      name: pack.metadata.name ?? fallback.metadata.name,
+      version: pack.metadata.version ?? fallback.metadata.version,
+      author: pack.metadata.author ?? fallback.metadata.author,
+      description: pack.metadata.description ?? fallback.metadata.description,
+      mode: engine.getMode(),
+    },
     tokens,
     customCss: variant?.customCss ?? pack.customCss
   };
