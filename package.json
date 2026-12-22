@@ -1,12 +1,12 @@
 {
   "name": "@ultrst-armada/floks",
-  "version": "2.0.43",
+  "version": "2.0.44",
   "private": false,
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "description": "Floks \u2014 Public Frontend, 2D Graph & UI Package Library (@floks/*) \u2014 canonical Luth client integration",
+  "description": "Floks — Public Frontend, 2D Graph & UI Package Library (@floks/*) — canonical Luth client integration",
   "type": "module",
   "main": "./index.js",
   "module": "./index.js",
@@ -90,6 +90,11 @@
       "types": "./packages/contracts/dist/index.d.ts",
       "import": "./packages/contracts/dist/index.js",
       "default": "./packages/contracts/dist/index.js"
+    },
+    "./ui/constellation": {
+      "types": "./packages/ui/dist/components/constellation/index.d.ts",
+      "import": "./packages/ui/dist/components/constellation/index.js",
+      "default": "./packages/ui/dist/components/constellation/index.js"
     }
   },
   "scripts": {
