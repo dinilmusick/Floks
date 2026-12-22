@@ -97,6 +97,7 @@ export const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(({
       disabled={disabled || loading}
       aria-label={resolvedAriaLabel}
       data-skipo-tip={resolvedTip}
+      data-skipo-theme-element="button"
       data-skipo-icon-only={policy.renderInlineText ? undefined : 'true'}
       data-skipo-text-label-override={policy.isOverride ? 'true' : undefined}
       onMouseEnter={handleMouseEnter}
