@@ -8,7 +8,7 @@ export const PanelContainer = forwardRef<HTMLDivElement, React.HTMLAttributes<HT
   ...props
 }, ref) => {
   return (
-    <div ref={ref} data-skipo-theme-element="surface" className={`skipo-panel-container ${className}`} {...props}>
+    <div ref={ref} data-skipo-theme-element="floatingPanel" className={`skipo-panel-container ${className}`} {...props}>
       {children}
     </div>
   );
