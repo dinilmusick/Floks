@@ -24,6 +24,7 @@ export interface GoogleDriveWorkspacePickerProps {
   onConnected: (connection: GoogleDriveConnection) => void;
   onSelectFolder: (folder: GoogleDriveFolder) => void;
   selectedFolder?: GoogleDriveFolder | null;
+  showAddAccountButton?: boolean;
 }
 
 /**
@@ -40,6 +41,7 @@ export function GoogleDriveWorkspacePicker({
   onConnected,
   onSelectFolder,
   selectedFolder,
+  showAddAccountButton,
 }: GoogleDriveWorkspacePickerProps) {
   return (
     <GoogleDriveBrowser
@@ -53,6 +55,7 @@ export function GoogleDriveWorkspacePicker({
       onConnected={onConnected}
       onSelectFolder={onSelectFolder}
       selectedFolder={selectedFolder}
+      showAddAccountButton={showAddAccountButton}
       selectionLabel="Selected workspace root"
     />
   );

@@ -29,6 +29,7 @@ export interface GoogleDriveBrowserProps {
   onFolderCreated?: (folder: GoogleDriveFolder) => void;
   onFolderRenamed?: (folder: GoogleDriveFolder) => void;
   selectedFolder?: GoogleDriveFolder | null;
+  showAddAccountButton?: boolean;
   selectButtonLabel?: string;
   useCurrentFolderLabel?: string;
   selectionLabel?: string;
@@ -54,7 +55,11 @@ export function describeGoogleDriveError(error: unknown): string {
   if (reason === 'accessNotConfigured' || reason === 'SERVICE_DISABLED') {
     return 'Google Drive could not verify the authorized account. Enable the Google Drive API for the Google Cloud project, then retry authorization.';
   }
+  const rawMessage = error instanceof Error ? error.message : (typeof (error as { message?: unknown } | null)?.message === 'string' ? String((error as { message?: unknown }).message) : '');
   const code = getErrorCode(error);
+  if (/invalid_grant/i.test(rawMessage)) {
+    return 'Google Drive access was revoked or the saved token expired. Reconnect your Google account.';
+  }
   if (code.includes('CANCEL') || code === 'ACCESS_DENIED' || code === 'OAUTH_ACCESS_DENIED') {
     return 'Google Drive authorization was cancelled or declined. No connection was added.';
   }
@@ -113,6 +118,7 @@ export function GoogleDriveBrowser({
   onFolderCreated,
   onFolderRenamed,
   selectedFolder,
+  showAddAccountButton = true,
   selectButtonLabel = 'Select',
   useCurrentFolderLabel = 'Use this folder',
   selectionLabel = 'Selected folder',
@@ -344,7 +350,7 @@ export function GoogleDriveBrowser({
               <FolderPlus size={12} /> New Folder
             </button>
           )}
-          {connectGoogleDrive && (
+          {showAddAccountButton && connectGoogleDrive && (
             <button
               type="button"
               onClick={() => void handleConnect()}
