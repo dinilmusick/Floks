@@ -533,6 +533,7 @@ export function WorkspaceCreateDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [oauthRestoreStage, setOauthRestoreStage] = useState<'idle' | 'refreshing' | 'failed'>('idle');
+  const oauthRestoreAppliedRef = useRef<string | null>(null);
   const effectiveUserId = (userId && userId !== 'system' ? userId : currentUser?.id) || userId || 'system';
   const verifiedGoogleDriveConnectionId = verifiedGoogleDrive?.userId === effectiveUserId ? verifiedGoogleDrive.connectionId : null;
   const browseGoogleDriveFolders = useCallback((connectionId: string, parentFolderId?: string) => {
@@ -576,6 +577,7 @@ export function WorkspaceCreateDialog({
     setGoogleDriveFolder(null);
     setVerifiedGoogleDrive(null);
     setOauthRestoreStage('idle');
+    oauthRestoreAppliedRef.current = null;
   }, [open, effectiveUserId]);
 
   useEffect(() => {
@@ -768,10 +770,12 @@ export function WorkspaceCreateDialog({
     if (!open) return;
     // A completed OAuth callback has priority over the generic default/fallback.
     // Otherwise the pending render can overwrite the restored account.
+    const restoreKey = googleDriveConnectionId ? `${effectiveUserId}:${googleDriveConnectionId}` : null;
     const restored = googleDriveConnectionId && availableOptions.find((option) =>
       option.id === googleDriveConnectionId && option.provider === 'google_drive',
     );
-    if (restored) {
+    if (restored && restoreKey && oauthRestoreAppliedRef.current !== restoreKey) {
+      oauthRestoreAppliedRef.current = restoreKey;
       if (selectedStorageId !== restored.id) setSelectedStorageId(restored.id);
       return;
     }
@@ -780,7 +784,7 @@ export function WorkspaceCreateDialog({
       const primary = availableOptions.find((option) => option.role === 'primary');
       setSelectedStorageId(primary?.id || availableOptions[0]?.id || '');
     }
-  }, [open, availableOptions, selectedStorageId, backblazeMode, googleDriveConnectionId]);
+  }, [open, availableOptions, selectedStorageId, backblazeMode, googleDriveConnectionId, effectiveUserId]);
 
   if (!open) return null;
 
@@ -1031,6 +1035,10 @@ export function WorkspaceCreateDialog({
                 value={selectedStorageId}
                 onChange={(event) => {
                   const nextId = event.target.value;
+                  if (googleDriveConnectionId) {
+                    oauthRestoreAppliedRef.current = `${effectiveUserId}:${googleDriveConnectionId}`;
+                  }
+                  setError(null);
                   if (nextId === 'backblaze_external') {
                     void handleSelectBackblaze();
                     return;
@@ -1145,10 +1153,17 @@ export function WorkspaceCreateDialog({
           </div>
 
           {selectedOption.provider === 'google_drive' && unverifiedDriveConnection && !googleDriveConnection ? (
-            <div role="status" className="border p-3 text-xs">
-              Google Drive account verification is required before browsing folders.
-              {canAuthorizeGoogleDrive && (
-                <p className="mt-2">You can choose “Connect Google Drive” in the storage selector to reconnect or add an account.</p>
+            <div role="status" className="space-y-2 border p-3 text-xs">
+              <p>Google Drive account verification is required before browsing folders.</p>
+              {canAuthorizeGoogleDrive && storageService.connectGoogleDrive && (
+                <button
+                  type="button"
+                  onClick={() => void storageService.connectGoogleDrive?.(effectiveUserId)}
+                  className="border px-3 py-1.5 text-xs font-bold"
+                  style={{ borderColor: border }}
+                >
+                  Reconnect Google account
+                </button>
               )}
             </div>
           ) : selectedOption.provider === 'google_drive' && (
@@ -1163,6 +1178,7 @@ export function WorkspaceCreateDialog({
               createGoogleDriveFolder={createGoogleDriveFolder}
               renameGoogleDriveFolder={renameGoogleDriveFolder}
               selectedFolder={googleDriveFolder}
+              showAddAccountButton={false}
               onConnected={(connection) => {
                 if (connection.provider !== 'google_drive') {
                   setError('The storage service returned a non-Google Drive connection.');
