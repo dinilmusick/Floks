@@ -383,7 +383,7 @@ export function GoogleDriveBrowser({
             }}
             placeholder="New folder name"
             disabled={mutating}
-            className="h-7 min-w-0 flex-1 border bg-transparent px-2 text-xs"
+            className="h-9 sm:h-7 min-w-0 flex-1 border bg-transparent px-2 text-base sm:text-xs"
           />
           <button
             type="button"
@@ -485,7 +485,7 @@ export function GoogleDriveBrowser({
                         }
                       }}
                       disabled={mutating}
-                      className="h-7 min-w-0 flex-1 border bg-transparent px-2 text-xs"
+                      className="h-9 sm:h-7 min-w-0 flex-1 border bg-transparent px-2 text-base sm:text-xs"
                     />
                     <button
                       type="button"
