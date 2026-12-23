@@ -1,12 +1,12 @@
 {
   "name": "@ultrst-armada/floks",
-  "version": "2.0.46",
+  "version": "2.0.47",
   "private": false,
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "description": "Floks — Public Frontend, 2D Graph & UI Package Library (@floks/*) — canonical Luth client integration",
+  "description": "Floks \u2014 Public Frontend, 2D Graph & UI Package Library (@floks/*) \u2014 canonical Luth client integration",
   "type": "module",
   "main": "./index.js",
   "module": "./index.js",

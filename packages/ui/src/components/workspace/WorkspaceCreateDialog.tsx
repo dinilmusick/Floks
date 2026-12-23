@@ -975,11 +975,11 @@ export function WorkspaceCreateDialog({
   const muted = 'var(--skipo-text-muted, var(--color-text-muted, #999))';
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="presentation">
+    <div className="fixed inset-0 z-[70] box-border flex items-center justify-center overflow-y-auto overscroll-contain bg-black/75 p-2 sm:p-4 backdrop-blur-sm" role="presentation">
       <form
         onSubmit={submit}
         aria-label="Create workspace"
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto border-2 p-5 font-mono shadow-[7px_7px_0px_var(--skipo-border-color,var(--color-border,#383838))]"
+        className="box-border w-full max-w-xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto overflow-x-hidden border-2 p-3.5 sm:p-5 font-mono shadow-[4px_4px_0px_var(--skipo-border-color,var(--color-border,#383838))] sm:shadow-[7px_7px_0px_var(--skipo-border-color,var(--color-border,#383838))]"
         style={{ backgroundColor: surface, borderColor: border }}
       >
         <div className="flex items-center justify-between gap-3 border-b pb-3" style={{ borderColor: border }}>
@@ -1002,7 +1002,7 @@ export function WorkspaceCreateDialog({
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="e.g. Production Matrix"
-              className="h-9 w-full border px-3 text-xs"
+              className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
               style={{ backgroundColor: background, borderColor: border }}
             />
           </label>
@@ -1016,7 +1016,7 @@ export function WorkspaceCreateDialog({
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="What is this workspace for?"
                 rows={2}
-                className="w-full border p-3 text-xs"
+                className="w-full min-w-0 border p-3 text-base sm:text-xs"
                 style={{ backgroundColor: background, borderColor: border }}
               />
             </label>
@@ -1039,7 +1039,7 @@ export function WorkspaceCreateDialog({
                   setSelectedStorageId(nextId);
                 }}
                 disabled={loadingStorage || submitting}
-                className="h-10 min-w-0 flex-1 border px-2 text-xs"
+                className="h-11 sm:h-10 w-full min-w-0 flex-1 border px-2 text-base sm:text-xs"
                 style={{ backgroundColor: background, borderColor: border }}
               >
                 {availableOptions.map((option) => (
@@ -1065,7 +1065,7 @@ export function WorkspaceCreateDialog({
                       value={newBackblazeLabel}
                       onChange={(event) => setNewBackblazeLabel(event.target.value)}
                       placeholder="Production B2 account"
-                      className="h-9 w-full border px-3 text-xs"
+                      className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
                       style={{ backgroundColor: surface, borderColor: border }}
                     />
                   </label>
@@ -1076,7 +1076,7 @@ export function WorkspaceCreateDialog({
                       autoComplete="off"
                       value={newBackblazeKeyId}
                       onChange={(event) => { setNewBackblazeKeyId(event.target.value); setBackblazeCredentialsTested(false); }}
-                      className="h-9 w-full border px-3 text-xs"
+                      className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
                       style={{ backgroundColor: surface, borderColor: border }}
                     />
                   </label>
@@ -1088,7 +1088,7 @@ export function WorkspaceCreateDialog({
                       autoComplete="new-password"
                       value={newBackblazeApplicationKey}
                       onChange={(event) => { setNewBackblazeApplicationKey(event.target.value); setBackblazeCredentialsTested(false); }}
-                      className="h-9 w-full border px-3 text-xs"
+                      className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
                       style={{ backgroundColor: surface, borderColor: border }}
                     />
                   </label>
@@ -1111,7 +1111,7 @@ export function WorkspaceCreateDialog({
                           value={newBackblazeBucketName}
                           onChange={(event) => setNewBackblazeBucketName(event.target.value)}
                           disabled={savingBackblazeConnection}
-                          className="h-9 w-full border px-2 text-xs"
+                          className="h-11 sm:h-9 w-full min-w-0 border px-2 text-base sm:text-xs"
                           style={{ backgroundColor: surface, borderColor: border }}
                         >
                           <option value="">Select bucket</option>
@@ -1192,7 +1192,7 @@ export function WorkspaceCreateDialog({
                 value={localFolderName}
                 onChange={(event) => setLocalFolderName(event.target.value)}
                 placeholder={name.trim() || 'Workspace folder'}
-                className="h-9 w-full border px-3 text-xs"
+                className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
                 style={{ backgroundColor: background, borderColor: border }}
               />
             </label>
@@ -1209,9 +1209,9 @@ export function WorkspaceCreateDialog({
           )}
         </div>
 
-        <div className="mt-5 flex justify-end gap-2 border-t pt-3" style={{ borderColor: border }}>
-          <button type="button" onClick={onClose} disabled={submitting} className="h-9 border px-3 text-xs" style={{ borderColor: border }}>Cancel</button>
-          <button type="submit" disabled={submitting || loadingStorage || testingBackblazeCredentials || savingBackblazeConnection || !availableOptions.length || !name.trim()} className="h-9 px-4 text-xs font-black uppercase text-black disabled:opacity-50" style={{ backgroundColor: accent }}>
+        <div className="mt-4 sm:mt-5 flex flex-wrap justify-end gap-2 border-t pt-3" style={{ borderColor: border }}>
+          <button type="button" onClick={onClose} disabled={submitting} className="h-10 sm:h-9 border px-3 text-xs" style={{ borderColor: border }}>Cancel</button>
+          <button type="submit" disabled={submitting || loadingStorage || testingBackblazeCredentials || savingBackblazeConnection || !availableOptions.length || !name.trim()} className="h-10 sm:h-9 px-4 text-xs font-black uppercase text-black disabled:opacity-50" style={{ backgroundColor: accent }}>
             {submitting ? 'Creating…' : 'Create Workspace'}
           </button>
         </div>

@@ -548,7 +548,7 @@ export function WorkspaceTilesMenu({
       data-frnl-state={frnl.state}
       className={
         contained
-          ? 'w-full max-w-5xl mx-auto px-6 py-6 sm:px-8 sm:py-8 box-border space-y-4 overflow-x-hidden'
+          ? 'w-full max-w-5xl mx-auto px-3 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8 box-border space-y-4 overflow-x-hidden'
           : 'w-full space-y-4 overflow-x-hidden'
       }
     >
@@ -611,7 +611,7 @@ export function WorkspaceTilesMenu({
             <div className="flex flex-row items-stretch min-h-[128px] w-full">
               {/* Left icon pane (~1/3 width) */}
               <div
-                className={`w-1/3 min-w-[96px] max-w-[140px] shrink-0 flex flex-col items-center justify-center gap-2 p-3 border-r transition-colors ${
+                className={`w-1/3 min-w-[80px] sm:min-w-[96px] max-w-[140px] shrink-0 flex flex-col items-center justify-center gap-2 p-3 border-r transition-colors ${
                   hasError
                     ? 'bg-red-500/10 border-red-500/40 text-red-300'
                     : isSelected
@@ -764,13 +764,13 @@ export function WorkspaceTilesMenu({
 
       {b2ReconnectTarget && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] box-border flex items-center justify-center overflow-y-auto overscroll-contain bg-black/75 p-2 sm:p-4 backdrop-blur-sm"
           role="presentation"
         >
           <div
             role="dialog"
             aria-label="Reconnect Backblaze B2"
-            className="w-full max-w-md border-2 p-5 font-mono space-y-3"
+            className="box-border w-full max-w-md max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto overflow-x-hidden border-2 p-3.5 sm:p-5 font-mono space-y-3"
             style={{ backgroundColor: surface, borderColor: border }}
           >
             <div className="flex items-center justify-between border-b pb-2.5" style={{ borderColor: border }}>
@@ -796,7 +796,7 @@ export function WorkspaceTilesMenu({
                 autoComplete="off"
                 value={b2KeyId}
                 onChange={(e) => { setB2KeyId(e.target.value); setB2Tested(false); }}
-                className="h-9 w-full border px-3 text-xs"
+                className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
                 style={{ backgroundColor: background, borderColor: border }}
               />
             </label>
@@ -809,7 +809,7 @@ export function WorkspaceTilesMenu({
                 autoComplete="new-password"
                 value={b2ApplicationKey}
                 onChange={(e) => { setB2ApplicationKey(e.target.value); setB2Tested(false); }}
-                className="h-9 w-full border px-3 text-xs"
+                className="h-11 sm:h-9 w-full min-w-0 border px-3 text-base sm:text-xs"
                 style={{ backgroundColor: background, borderColor: border }}
               />
             </label>
@@ -833,7 +833,7 @@ export function WorkspaceTilesMenu({
                   value={b2BucketName}
                   onChange={(e) => setB2BucketName(e.target.value)}
                   disabled={b2Saving}
-                  className="h-9 w-full border px-2 text-xs"
+                  className="h-11 sm:h-9 w-full min-w-0 border px-2 text-base sm:text-xs"
                   style={{ backgroundColor: background, borderColor: border }}
                 >
                   <option value="">Select bucket</option>
@@ -845,7 +845,7 @@ export function WorkspaceTilesMenu({
               </label>
             )}
 
-            <div className="flex justify-end gap-2 border-t pt-3" style={{ borderColor: border }}>
+            <div className="flex flex-wrap justify-end gap-2 border-t pt-3" style={{ borderColor: border }}>
               <BaseButton
                 type="button"
                 variant="secondary"
